@@ -1,0 +1,162 @@
+{
+  "note": "Fictional employee and in-memory database. Candidate figures are test data.",
+  "steps": [
+    {
+      "step": "create November candidate 30,000",
+      "outcome": "ok",
+      "status": "candidate",
+      "amount": 30000
+    },
+    {
+      "step": "create December candidate 40,000",
+      "outcome": "ok",
+      "status": "candidate",
+      "amount": 40000
+    },
+    {
+      "step": "resolve December before any confirmation",
+      "status": "pending_confirmation",
+      "amount": null
+    },
+    {
+      "step": "confirm December (matches contract)",
+      "outcome": "ok",
+      "status": "confirmed",
+      "amount": 40000
+    },
+    {
+      "step": "confirm November without acknowledgement",
+      "outcome": "refused 409",
+      "message": "The saved employment contract states a different salary. Review the difference, then confirm it with a note explaining which figure is correct.",
+      "contractOutcome": "discrepancy"
+    },
+    {
+      "step": "confirm November, acknowledged but note too short",
+      "outcome": "refused 409",
+      "message": "The saved employment contract states a different salary. Review the difference, then confirm it with a note explaining which figure is correct.",
+      "contractOutcome": "discrepancy"
+    },
+    {
+      "step": "resolve November while still unconfirmed",
+      "status": "pending_confirmation",
+      "amount": null
+    },
+    {
+      "step": "confirm November with acknowledgement and note",
+      "outcome": "ok",
+      "status": "confirmed",
+      "amount": 30000
+    },
+    {
+      "step": "resolve 2026-10",
+      "status": "missing",
+      "amount": null
+    },
+    {
+      "step": "resolve 2026-11",
+      "status": "confirmed",
+      "amount": 30000
+    },
+    {
+      "step": "resolve 2026-12",
+      "status": "confirmed",
+      "amount": 40000
+    },
+    {
+      "step": "resolve 2027-03",
+      "status": "confirmed",
+      "amount": 40000
+    },
+    {
+      "step": "contract edited to 45,000 after confirmation; resolve 2026-12",
+      "status": "discrepancy",
+      "amount": null,
+      "message": "The saved employment contract disagrees with this salary and HR has not confirmed that difference. Review and confirm it again."
+    }
+  ],
+  "salaryAuditLog": [
+    {
+      "action": "salary.candidate.created",
+      "employeeId": "EX1",
+      "termId": "EX1_2026-11",
+      "effectiveFromMonth": "2026-11",
+      "amount": 30000,
+      "currency": "LKR",
+      "source": "offerLetter",
+      "by": "Test HR",
+      "at": "2026-12-17T10:01:00.000Z"
+    },
+    {
+      "action": "salary.candidate.created",
+      "employeeId": "EX1",
+      "termId": "EX1_2026-12",
+      "effectiveFromMonth": "2026-12",
+      "amount": 40000,
+      "currency": "LKR",
+      "source": "offerLetter",
+      "by": "Test HR",
+      "at": "2026-12-17T10:03:00.000Z"
+    },
+    {
+      "action": "salary.confirmed",
+      "employeeId": "EX1",
+      "termId": "EX1_2026-12",
+      "effectiveFromMonth": "2026-12",
+      "amount": 40000,
+      "currency": "LKR",
+      "contractOutcome": "match",
+      "acknowledged": false,
+      "by": "Test HR",
+      "at": "2026-12-17T10:05:00.000Z"
+    },
+    {
+      "action": "salary.confirmed",
+      "employeeId": "EX1",
+      "termId": "EX1_2026-11",
+      "effectiveFromMonth": "2026-11",
+      "amount": 30000,
+      "currency": "LKR",
+      "contractOutcome": "discrepancy",
+      "acknowledged": true,
+      "by": "Test HR",
+      "at": "2026-12-17T10:07:00.000Z"
+    }
+  ],
+  "confirmedNovemberRecord": {
+    "employeeId": "EX1",
+    "effectiveFromMonth": "2026-11",
+    "amount": 30000,
+    "currency": "LKR",
+    "inclusiveOfAllowances": true,
+    "source": {
+      "type": "offerLetter",
+      "documentName": "Fictional Offer Letter",
+      "documentDate": "2026-11-05",
+      "signedOn": "2026-12-15",
+      "note": ""
+    },
+    "status": "confirmed",
+    "version": 2,
+    "createdAt": "2026-12-17T10:00:00.000Z",
+    "createdBy": "Test HR",
+    "updatedAt": "2026-12-17T10:06:00.000Z",
+    "updatedBy": "Test HR",
+    "earlierVersions": [],
+    "confirmedAt": "2026-12-17T10:06:00.000Z",
+    "confirmedBy": "Test HR",
+    "confirmationNote": "The signed Offer Letter is the later document",
+    "contractCheckAtConfirmation": {
+      "outcome": "discrepancy",
+      "acknowledged": true,
+      "contracts": [
+        {
+          "contractId": "c1",
+          "contractVersion": 1,
+          "amountText": "40,000.00",
+          "currency": "LKR",
+          "result": "discrepancy"
+        }
+      ]
+    }
+  }
+}

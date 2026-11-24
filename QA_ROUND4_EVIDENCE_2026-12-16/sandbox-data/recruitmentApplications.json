@@ -1,0 +1,65 @@
+[
+  {
+    "id": "3WhYeV6F08GX34K8AzOn",
+    "jobId": "job-3",
+    "status": "Shortlisted",
+    "acknowledgement": {
+      "templateKind": "application_acknowledgement",
+      "sentEmailId": "IPx9FwGXw6ePzZsqG4Cj",
+      "subject": "We received your application for Customer Service Executive",
+      "recipient": "pavithanasabarethinam@gmail.com",
+      "templateVersion": 1,
+      "eventType": "application_received",
+      "claimedAt": "2026-12-16T16:35:15.877Z",
+      "status": "Sent",
+      "reason": null,
+      "at": "2026-12-16T16:35:56.277Z",
+      "lastAttemptAt": "2026-12-16T16:35:15.880Z",
+      "sentBy": "Hana Admin",
+      "attempts": 3,
+      "updatedAt": "2026-12-16T16:35:56.277Z"
+    }
+  },
+  {
+    "id": "65PqhXxTSpOhAdByScR9",
+    "jobId": "job-1",
+    "status": "Pending",
+    "acknowledgement": {
+      "templateKind": "application_acknowledgement",
+      "sentEmailId": "JGjWZVoPGeEFwvQc5bVp",
+      "subject": "We received your application for Software Developer",
+      "recipient": "pavithanasabarethinam@gmail.com",
+      "templateVersion": 1,
+      "eventType": "application_received",
+      "claimedAt": "2026-12-16T16:34:27.878Z",
+      "status": "Sent",
+      "reason": null,
+      "at": "2026-12-16T16:35:49.686Z",
+      "lastAttemptAt": "2026-12-16T16:34:27.882Z",
+      "sentBy": "Hana Admin",
+      "attempts": 2,
+      "updatedAt": "2026-12-16T16:35:49.686Z"
+    }
+  },
+  {
+    "id": "dKtV2hS7SLoggReCYNz4",
+    "jobId": "job-2",
+    "status": "Pending",
+    "acknowledgement": {
+      "templateKind": "application_acknowledgement",
+      "sentEmailId": "IoXVKQuZQwqbvcgFz1Ri",
+      "subject": "We received your application for HR Executive",
+      "recipient": "pavithanasabarethinam@gmail.com",
+      "templateVersion": 1,
+      "eventType": "application_received",
+      "claimedAt": "2026-12-16T16:34:51.839Z",
+      "status": "Sent",
+      "reason": null,
+      "at": "2026-12-16T16:35:52.699Z",
+      "lastAttemptAt": "2026-12-16T16:34:51.843Z",
+      "sentBy": "Hana Admin",
+      "attempts": 3,
+      "updatedAt": "2026-12-16T16:35:52.699Z"
+    }
+  }
+]

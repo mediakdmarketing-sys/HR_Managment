@@ -4,13 +4,19 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node init && vite",
-    "build": "node init && vite build",
+    "dev": "vite",
+    "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "playwright test",
+    "test:unit": "node scripts/runUnitTests.mjs",
+    "test:e2e:live": "playwright test --config playwright.live.config.js",
     "test:debug": "playwright test --debug",
-    "test:ui": "playwright test --ui"
+    "test:ui": "playwright test --ui",
+    "test:e2e:emulator": "firebase emulators:exec --only auth,firestore,storage --project demo-hrms-test --config ../server/test/emulator/firebase.json \"node scripts/run-emulator-e2e.mjs\"",
+    "dev:accounts": "node scripts/run-accounts.mjs",
+    "dev:isolated": "firebase emulators:exec --only auth,firestore,storage --project demo-hrms-test --config ../server/test/emulator/firebase.json \"node scripts/run-isolated.mjs\"",
+    "test:qa": "firebase emulators:exec --only auth,firestore,storage --project demo-hrms-test --config ../server/test/emulator/firebase.json \"node scripts/run-qa-audit.mjs\""
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.0",
@@ -19,6 +25,7 @@
     "axios": "^1.17.0",
     "date-fns": "^4.4.0",
     "firebase": "^12.4.0",
+    "lottie-web": "^5.13.0",
     "lucide-react": "^1.17.0",
     "react": "^19.2.6",
     "react-day-picker": "^9.14.0",
@@ -44,5 +51,8 @@
   },
   "engines": {
     "node": ">=20.19"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.4"
   }
 }

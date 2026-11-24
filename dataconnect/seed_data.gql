@@ -1,0 +1,26 @@
+mutation SeedDatabase @transaction @auth(level: USER) {
+  department_insertMany(data: [
+    { name: "Engineering", description: "Product development team" },
+    { name: "Human Resources", description: "People and culture team" },
+    { name: "Marketing", description: "Brand and outreach team" }
+  ])
+  employee_insertMany(data: [
+    { firstName: "Alice", lastName: "Smith", email: "alice@example.com", role: "Manager", department: { id: "00000000-0000-0000-0000-000000000000" } },
+    { firstName: "Bob", lastName: "Jones", email: "bob@example.com", role: "Developer", department: { id: "00000000-0000-0000-0000-000000000001" } },
+    { firstName: "Charlie", lastName: "Brown", email: "charlie@example.com", role: "Designer", department: { id: "00000000-0000-0000-0000-000000000002" } }
+  ])
+  leaveRequest_insertMany(data: [
+    { startDate: "2023-10-01", endDate: "2023-10-05", status: "Approved", employee: { id: "00000000-0000-0000-0000-000000000000" } },
+    { startDate: "2023-11-10", endDate: "2023-11-12", status: "Pending", employee: { id: "00000000-0000-0000-0000-000000000001" } },
+    { startDate: "2023-12-20", endDate: "2023-12-25", status: "Requested", employee: { id: "00000000-0000-0000-0000-000000000002" } }
+  ])
+  performanceReview_insertMany(data: [
+    { rating: 5, reviewDate: "2023-06-01", feedbackComments: "Excellent work.", employee: { id: "00000000-0000-0000-0000-000000000001" }, reviewer: { id: "00000000-0000-0000-0000-000000000000" } },
+    { rating: 4, reviewDate: "2023-06-01", feedbackComments: "Good progress.", employee: { id: "00000000-0000-0000-0000-000000000002" }, reviewer: { id: "00000000-0000-0000-0000-000000000000" } }
+  ])
+  document_insertMany(data: [
+    { title: "Onboarding Guide", fileUrl: "https://example.com/doc1", employee: { id: "00000000-0000-0000-0000-000000000000" } },
+    { title: "Benefits Policy", fileUrl: "https://example.com/doc2", employee: { id: "00000000-0000-0000-0000-000000000001" } },
+    { title: "Design Guidelines", fileUrl: "https://example.com/doc3", employee: { id: "00000000-0000-0000-0000-000000000002" } }
+  ])
+}

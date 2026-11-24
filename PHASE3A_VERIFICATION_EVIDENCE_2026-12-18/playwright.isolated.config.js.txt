@@ -1,0 +1,36 @@
+// Temporary verification config (copied into the evidence folder, then removed from here).
+// Isolated on purpose:
+//   - the app is started with a FAKE Firebase project, which takes precedence over client/.env;
+//   - the browser cannot resolve any host but this computer, so nothing can reach a live service;
+//   - its own test server (never reuses one that is already running), one worker, longer time limits.
+import { defineConfig, devices } from '@playwright/test';
+import base from './playwright.config.js';
+
+export default defineConfig({
+  ...base,
+  workers: 1,
+  retries: 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  outputDir: './test-results-isolated',
+  projects: [{
+    name: 'chromium',
+    // Trace recording is off to lower the load on this machine; SHOTS=1 saves a picture at the end of every test.
+    use: { ...devices['Desktop Chrome'], trace: 'off', screenshot: process.env.SHOTS ? { mode: 'on', fullPage: true } : 'only-on-failure', launchOptions:{ args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'] } },
+  }],
+  webServer: {
+    ...base.webServer,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    env: {
+      VITE_API_URL: 'http://localhost:5000/api',
+      VITE_FIREBASE_API_KEY: 'fake-api-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'demo-hrms-test.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'demo-hrms-test',
+      VITE_FIREBASE_STORAGE_BUCKET: 'demo-hrms-test.appspot.com',
+      VITE_FIREBASE_MESSAGING_SENDER_ID: '1',
+      VITE_FIREBASE_APP_ID: '1:1:web:1',
+      VITE_FIREBASE_MEASUREMENT_ID: '',
+    },
+  },
+});

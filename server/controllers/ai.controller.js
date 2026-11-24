@@ -2,7 +2,7 @@ import * as aiService from "../services/aiService.js";
 
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_LENGTH = 2000;
-// Keeps one user from using up the shared free Gemini quota.
+// Keeps one user from using up the shared free AI quota.
 const REQUESTS_PER_MINUTE = 8;
 const recentRequests = new Map();
 
@@ -17,7 +17,7 @@ const isRateLimited = (userId) => {
 export const chat = async (req, res) => {
   try {
     if (!aiService.isConfigured()) {
-      return res.status(503).json({ success: false, message: "The AI assistant is not set up yet (GEMINI_API_KEY is missing)." });
+      return res.status(503).json({ success: false, message: "The AI assistant is not set up yet (OPENROUTER_API_KEY is missing)." });
     }
     const messages = Array.isArray(req.body.messages) ? req.body.messages.slice(-MAX_MESSAGES) : [];
     const valid =
@@ -34,7 +34,7 @@ export const chat = async (req, res) => {
     if (isRateLimited(req.user.id)) {
       return res.status(429).json({ success: false, message: "You're asking very quickly. Please wait a moment." });
     }
-    // Gemini expects the conversation to start with the user.
+    // The providers expect the conversation to start with the user.
     while (messages[0].role !== "user") messages.shift();
 
     const reply = await aiService.ask(messages, req.user);

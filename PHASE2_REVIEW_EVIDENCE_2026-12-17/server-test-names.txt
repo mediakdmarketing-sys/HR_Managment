@@ -1,0 +1,27 @@
+✔ a plain local start (no emulator, no opt-in) is refused
+✔ a development environment file alone does not open the live project
+✔ the Firebase emulators are always allowed
+✔ the live project can be chosen only on purpose: the flag or the explicit variable
+✔ hosted runtimes are not affected
+✔ the emulator wins over a leftover live flag
+✔ money is read as a plain amount with at most two decimals
+✔ a term needs a valid month, a positive amount, a currency and a named source
+✔ a new term is only a candidate: nothing is selected until HR confirms it
+✔ effective dates: November uses 30,000 and December onward uses 40,000, after HR confirms both
+✔ a later candidate never falls back to an older confirmed salary
+✔ no part-month amount is ever produced: the month of a salary change is not prorated
+✔ one term per employee and month; a candidate can be edited, a confirmed one cannot
+✔ confirming needs the explicit statement that the salary is final
+✔ a withdrawn term needs a reason, is kept, and leaves the month open for a new term
+✔ a salary that payroll has already paid cannot be withdrawn
+✔ contract comparison: matching amount and currency is a match; none saved is not a discrepancy
+✔ a contract that disagrees is shown and the salary is NOT confirmed without a written acknowledgement
+✔ the contract is never changed, and an unreadable contract salary also needs acknowledgement
+✔ a different currency counts as a discrepancy even with the same number
+✔ only contracts covering the term's month are compared
+✔ changing the contract after HR confirmed re-opens the question instead of silently keeping the salary
+✔ a contract added after confirmation that disagrees is also raised; one that agrees is not
+✔ another employee's contract and terms are never mixed in
+✔ unknown employee, bad month and bad ids are rejected
+✔ every change is written to the salary audit log with who did it, and no contract text
+✔ only HR may use the salary routes

@@ -1,17 +1,26 @@
 import { useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import {
   calculateWorkbookPayrollPreview,
   formatMoney,
   formatPeriod,
-  getEarnings,
+  previewHoursPay,
 } from "../payslips/payslipData";
-
-const rows = [
-  { label: "Full days", count: "fullDays", rate: "fullDayRate", unit: "per day", step: "1" },
-  { label: "Half days", count: "halfDays", rate: "halfDayRate", unit: "per half day", step: "1" },
-  { label: "Lagging hours", count: "laggingHours", rate: "laggingHourRate", unit: "per hour", step: "0.5" },
-];
+import { currencyOptions } from "../utils/payrollAttendance";
+import { formatDuration } from "../utils/duration";
+import AttendanceDays, { PayFigures } from "./payroll/AttendanceDays";
+import PayrollHistory from "./payroll/PayrollHistory";
+import PasswordConfirmDialog from "./PasswordConfirmDialog";
+import { isReauthRequired } from "../utils/reauth";
+import { workingDaysInMonth } from "../utils/attendanceMonth";
+import { REQUIRED_PRODUCTIVE_HOURS } from "../utils/workRules";
+import Modal from "./ui/Modal";
+import SavedAndLatest from "./payroll/SavedAndLatest";
+import AttendanceReview, { ReviewStatus } from "./payroll/AttendanceReview";
+import useAttendanceReview from "./payroll/useAttendanceReview";
+import ConfirmedSalary from "./payroll/ConfirmedSalary";
+import { salaryTermsPath, sheetReviewDays } from "../utils/attendanceReview";
 
 const inputClassName =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-sm text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
@@ -21,47 +30,65 @@ const previewMoney = (amount, currency) =>
     ? formatMoney(amount, String(currency).toUpperCase())
     : Number(amount).toFixed(2);
 
-// HR enters the month's counts. Rates and the increment start from the employee's previous
-// month (or the company defaults) and can be changed, e.g. when company policy changes.
+// Pay is for hours worked. The payable hours come from attendance (HR may type a different figure,
+// with a reason). The Full Day Rate and increment come from the employee's salary configuration (Salary
+// Terms) and cannot be typed here; without a rate nothing can be saved: none is assumed.
 function PayrollEntryDialog({ employee, period, onSave, onClose }) {
-  const start = employee.record || employee.suggested;
+  const rate = employee.suggested || {};
+  const sheet = employee.attendanceSheet || null;
+  const recorded = Boolean(sheet?.days.length);
+  const attendanceHours = recorded ? Math.round((sheet.counts.payableSeconds / 3600) * 100) / 100 : null;
+  // null follows attendance. A saved figure that HR typed stays typed.
+  // When attendance changed after the save, the editor starts from the latest attendance: hours typed and
+  // day decisions made for the old records are not carried over.
+  const outdated = Boolean(employee.attendanceChanged);
+  const [typedHours, setTypedHours] = useState(() => {
+    const record = outdated ? null : employee.record;
+    return record?.payBasis && record.payableSeconds !== record.attendancePayableSeconds ? String(record.payableHours) : null;
+  });
+  const [askPassword, setAskPassword] = useState(null);
   const [entry, setEntry] = useState({
-    fullDays: employee.record?.fullDays ?? "",
-    halfDays: employee.record?.halfDays ?? "",
-    laggingHours: employee.record?.laggingHours ?? "",
-    fullDayRate: start.fullDayRate,
-    halfDayRate: start.halfDayRate,
-    laggingHourRate: start.laggingHourRate,
-    increment: start.increment,
+    bonus: employee.record?.bonus || "",
     workbookEnabled: Boolean(employee.record?.workbookBreakdown),
     basicSalary: employee.record?.workbookBreakdown?.basicSalary ?? "",
     allowance: employee.record?.workbookBreakdown?.allowance ?? "",
     incentive: employee.record?.workbookBreakdown?.incentive ?? "",
     noPayLeaveDays: employee.record?.workbookBreakdown?.noPayLeaveDays ?? "",
     missingLeadsHours: employee.record?.workbookBreakdown?.missingLeadsHours ?? "",
-    workingDayDivisor: employee.record?.workbookBreakdown?.workingDayDivisor ?? 26,
-    hoursPerDay: employee.record?.workbookBreakdown?.hoursPerDay ?? 9,
+    // A new breakdown starts from the company rule: this month's Monday-to-Saturday days, and the
+    // 9 productive hours Attendance uses. A saved breakdown keeps its own values.
+    workingDayDivisor: employee.record?.workbookBreakdown?.workingDayDivisor ?? (workingDaysInMonth(period) || 26),
+    hoursPerDay: employee.record?.workbookBreakdown?.hoursPerDay ?? REQUIRED_PRODUCTIVE_HOURS,
     incentiveNetTreatment: employee.record?.workbookBreakdown?.incentiveNetTreatment ?? "unconfirmed",
     currency: employee.record?.workbookBreakdown?.currency ?? "",
   });
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const { earnings, total } = getEarnings(entry);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const review = useAttendanceReview(sheetReviewDays(sheet), outdated ? undefined : employee.record?.verification);
+  const status = employee.record?.verification && !employee.attendanceChanged && !review.confirmed ? "prepared" : review.status;
+  const hours = typedHours ?? (attendanceHours ?? "");
+  const overridden = recorded && typedHours !== null && typedHours !== "" && Math.abs(Number(typedHours) - attendanceHours) >= 0.01;
+  const payableSeconds = overridden || !recorded ? Math.round((Number(hours) || 0) * 3600) : sheet.counts.payableSeconds;
+  const preview = previewHoursPay({ payableSeconds, fullDayRate: rate.fullDayRate, bonus: entry.bonus });
+  const rateSet = Number(rate.fullDayRate) > 0;
+  // No attendance record at all: any hours HR gives need a reason (the server checks the same).
+  const manualEntry = !(sheet?.counts.recordedDays > 0) && (!recorded || (typedHours !== null && typedHours !== ""));
+  const reasonMissing = (manualEntry && !correctionReason.trim()) || (review.countsChanged && correctionReason.trim().length < 10);
+  const requiredSeconds = sheet?.counts.requiredSeconds ?? workingDaysInMonth(period) * REQUIRED_PRODUCTIVE_HOURS * 3600;
   const referencePreview = calculateWorkbookPayrollPreview(entry);
 
   const update = (event) => setEntry((current) => ({ ...current, [event.target.name]: event.target.value }));
 
   const submit = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
     if (isSaving) return;
     setIsSaving(true);
     setError("");
     try {
-      const legacy = Object.fromEntries(
-        Object.entries(entry)
-          .filter(([key]) => ["fullDays", "halfDays", "laggingHours", "fullDayRate", "halfDayRate", "laggingHourRate", "increment"].includes(key))
-          .map(([key, value]) => [key, Number(value) || 0]),
-      );
+      const legacy = { bonus: Number(entry.bonus) || 0, verification: review.payload() };
+      // Without a figure here the server pays what attendance shows.
+      if (overridden || manualEntry) legacy.payableHours = hours === "" ? "" : Number(hours);
       if (entry.workbookEnabled) {
         Object.assign(
           legacy,
@@ -78,117 +105,83 @@ function PayrollEntryDialog({ employee, period, onSave, onClose }) {
       } else {
         legacy.workbookEnabled = false;
       }
+      // Changing a saved record needs a reason; the server checks it and keeps it in the audit log.
+      if (correctionReason.trim()) legacy.correctionReason = correctionReason.trim();
+      if (sheet) legacy.attendanceFingerprint = sheet.fingerprint;
+      // Someone else's newer save is refused rather than overwritten.
+      legacy.expectedUpdatedAt = employee.record?.updatedAt || "";
       await onSave(legacy);
     } catch (saveError) {
-      setError(saveError.response?.data?.message || "Unable to save the payroll details.");
+      // The five minutes after the password check have passed: ask again, then save.
+      if (isReauthRequired(saveError)) setAskPassword(true);
+      else setError(saveError.response?.data?.message || "Unable to save the payroll details.");
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-      <form onSubmit={submit} className="my-8 w-full max-w-2xl rounded-2xl bg-white shadow-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">
-              {employee.record ? "Edit payroll" : "Add payroll"} · {formatPeriod(period)}
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-500">
-              {employee.name} · {employee.department}
-            </p>
+    <>
+      <Modal
+        size="lg"
+        title={`${employee.record ? "Edit payroll" : "Add payroll"} · ${formatPeriod(period)}`}
+        description={`${employee.name} · ${employee.id} · ${employee.department}`}
+        busy={isSaving}
+        onClose={onClose}
+        footer={
+          <>
+            <button type="button" data-dismiss onClick={onClose} disabled={isSaving} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            <button type="submit" form="payroll-entry" disabled={isSaving || !rateSet || reasonMissing || !review.ready} className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+              {isSaving && <Loader2 className="animate-spin" size={16} />}
+              Save
+            </button>
+          </>
+        }
+      >
+        <form id="payroll-entry" onSubmit={submit}>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <ConfirmedSalary salary={employee.confirmedSalary} employeeId={employee.id} />
+            <ReviewStatus status={status} />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSaving}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            aria-label="Close"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="overflow-x-auto px-6 py-5">
-          <table className="w-full min-w-[520px] text-sm">
-            <thead className="text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="pb-3 text-left font-semibold" />
-                <th className="w-24 pb-3 text-right font-semibold">Count</th>
-                <th className="w-6 pb-3" />
-                <th className="w-32 pb-3 text-right font-semibold">Rate (LKR)</th>
-                <th className="w-6 pb-3" />
-                <th className="w-36 pb-3 text-right font-semibold">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr key={row.count}>
-                  <td className="py-2 font-semibold text-slate-700">{row.label}</td>
-                  <td className="py-2">
-                    <input
-                      type="number"
-                      min="0"
-                      step={row.step}
-                      name={row.count}
-                      value={entry[row.count]}
-                      onChange={update}
-                      autoFocus={index === 0}
-                      placeholder="0"
-                      aria-label={`${row.label} count`}
-                      className={inputClassName}
-                    />
-                  </td>
-                  <td className="py-2 text-center text-slate-400">×</td>
-                  <td className="py-2">
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      required
-                      name={row.rate}
-                      value={entry[row.rate]}
-                      onChange={update}
-                      aria-label={`${row.label} rate`}
-                      className={inputClassName}
-                    />
-                    <span className="mt-0.5 block text-right text-xs text-slate-400">{row.unit}</span>
-                  </td>
-                  <td className="py-2 text-center text-slate-400">=</td>
-                  <td className="py-2 text-right font-semibold tabular-nums text-slate-800">
-                    {formatMoney(earnings[index].amount)}
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td className="py-2 font-semibold text-slate-700">
-                  Increment
-                  <span className="block text-xs font-normal text-slate-400">Added every month from now on</span>
-                </td>
-                <td colSpan={2} />
-                <td className="py-2">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    name="increment"
-                    value={entry.increment}
-                    onChange={update}
-                    aria-label="Increment"
-                    className={inputClassName}
-                  />
-                </td>
-                <td className="py-2 text-center text-slate-400">=</td>
-                <td className="py-2 text-right font-semibold tabular-nums text-slate-800">
-                  {formatMoney(earnings[3].amount)}
-                </td>
-              </tr>
-              <tr className="border-t border-slate-200">
-                <td className="pt-4 text-base font-bold text-slate-800">Total</td>
-                <td colSpan={4} />
-                <td className="pt-4 text-right text-lg font-bold tabular-nums text-teal-700">{formatMoney(total)}</td>
-              </tr>
-            </tbody>
-          </table>
+          {employee.confirmedSalary?.confirmed && <p className="mb-3 text-xs text-slate-500">This month is paid from the Full Day Rate below, not the monthly salary. Monthly-salary pay starts January 2027.</p>}
+          {outdated && (
+            <div className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" data-testid="recalculation">
+              <p className="font-semibold">{employee.review?.reason || "Attendance changed"} after this payroll was saved. Check the figures and save again.</p>
+              <SavedAndLatest record={employee.record} payableSeconds={payableSeconds} total={rateSet ? preview.total : null} />
+              <p className="mt-1 text-xs">Nothing changes until you press Save.</p>
+            </div>
+          )}
+          {!recorded && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No daily attendance is recorded for this month. Enter the payable hours only after verifying them.</p>}
+          {!rateSet && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900" data-testid="rate-missing">Rate not set. Save this employee&apos;s Full Day Rate in Salary Terms first; none is assumed. <Link to={salaryTermsPath(employee.id)} className="underline">Set Full Day Rate</Link></p>}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="text-xs font-semibold text-slate-600" data-testid="configured-rate">
+              Full Day Rate (LKR, 9 hours)
+              <span className="mt-1 block py-2 text-right text-sm text-slate-800">{rateSet ? formatMoney(rate.fullDayRate, "LKR") : "Rate not set"}</span>
+              {rateSet && <span className="block font-normal text-slate-400">From {formatPeriod(rate.rateFrom)}{rate.increment > 0 ? `, includes increment ${formatMoney(rate.increment, "LKR")}` : ""}</span>}
+            </div>
+            <label className="text-xs font-semibold text-slate-600">
+              Payable hours
+              <input type="number" min="0" max="279" step="0.01" required value={hours} onChange={(event) => setTypedHours(event.target.value)} className={`${inputClassName} mt-1`} />
+              {recorded && <span className="mt-0.5 block font-normal text-slate-400">Attendance: {formatDuration(sheet.counts.payableSeconds)}</span>}
+            </label>
+            <label className="text-xs font-semibold text-slate-600">
+              Bonus (LKR, fixed)
+              <input type="number" min="0" step="0.01" name="bonus" value={entry.bonus} onChange={update} className={`${inputClassName} mt-1`} />
+              <span className="mt-0.5 block font-normal text-slate-400">This month only, on top of the hours</span>
+            </label>
+          </div>
+          {overridden && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-amber-800">These hours differ from attendance, so a reason is needed.</span>
+              <button type="button" onClick={() => setTypedHours(null)} className="rounded-lg border border-teal-300 bg-white px-2 py-1 font-semibold text-teal-800 hover:bg-teal-100">Use attendance hours</button>
+            </div>
+          )}
+          <div className="my-4">
+            <PayFigures pay={{ requiredSeconds, workedSeconds: recorded ? sheet.counts.workedSeconds : null, payableSeconds, shortfallSeconds: Math.max(0, requiredSeconds - payableSeconds), hourlyRate: rateSet ? preview.hourlyRate : null, total: rateSet ? preview.total : null }} />
+          </div>
+          <div className="space-y-4">
+            <AttendanceReview review={review} />
+            {sheet && <AttendanceDays sheet={sheet} />}
+          </div>
           <section className="mt-6 rounded-xl border border-slate-200 p-4">
             <label className="flex items-start gap-3 text-sm font-semibold text-slate-800">
               <input
@@ -200,7 +193,7 @@ function PayrollEntryDialog({ employee, period, onSave, onClose }) {
               Use the optional Excel workbook salary breakdown
             </label>
             <p className="mt-2 text-xs text-slate-500">
-              Does not replace the existing day/hour payroll total. Workbook reference: gross = basic salary + allowance (incentive excluded). The workbook’s example uses 26 working days and 9 hours per day; both remain editable per payroll record.
+              For reference only: the amount paid is always the hours calculation above. Workbook reference: gross = basic salary + allowance (incentive excluded). For a new breakdown the working-day divisor starts as this month’s Monday-to-Saturday days ({workingDaysInMonth(period)}) and hours per day as {REQUIRED_PRODUCTIVE_HOURS}, the same rule Attendance uses; both can be changed for each payroll record.
             </p>
             {entry.workbookEnabled && (
               <>
@@ -230,16 +223,16 @@ function PayrollEntryDialog({ employee, period, onSave, onClose }) {
                   ))}
                   <label className="text-xs font-semibold text-slate-600">
                     Payment currency
-                    <input
-                      type="text"
-                      maxLength={3}
-                      pattern="[A-Za-z]{3}"
+                    <select
                       value={entry.currency}
                       onChange={update}
                       name="currency"
                       required
-                      className={`${inputClassName} mt-1 uppercase`}
-                    />
+                      className={`${inputClassName} mt-1`}
+                    >
+                      <option value="">Select currency</option>
+                      {currencyOptions(entry.currency).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                    </select>
                   </label>
                   <label className="text-xs font-semibold text-slate-600">
                     Incentive treatment in net pay
@@ -270,29 +263,27 @@ function PayrollEntryDialog({ employee, period, onSave, onClose }) {
               </>
             )}
           </section>
-          {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSaving}
-            className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-          >
-            {isSaving && <Loader2 className="animate-spin" size={16} />}
-            Save
-          </button>
-        </div>
-      </form>
-    </div>
+          {(employee.record || overridden || manualEntry || review.countsChanged) && (
+            <label className="mt-4 block text-xs font-semibold text-slate-600">
+              {manualEntry
+                ? `Reason for entering hours without attendance (required${employee.record ? "; at least 10 characters to change a saved figure" : ""})`
+                : "Reason for this change (needed when a saved figure, the attendance hours or the counts are changed, at least 10 characters)"}
+              <input type="text" value={correctionReason} maxLength={500} onChange={(event) => setCorrectionReason(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100" />
+            </label>
+          )}
+          {employee.record && <PayrollHistory employeeId={employee.id} period={period} />}
+          {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
+        </form>
+      </Modal>
+      {askPassword && (
+        <PasswordConfirmDialog
+          title="Confirm your password to save"
+          description="Payroll changes need your password again."
+          onConfirmed={async () => { setAskPassword(null); await submit(); }}
+          onClose={() => setAskPassword(null)}
+        />
+      )}
+    </>
   );
 }
 

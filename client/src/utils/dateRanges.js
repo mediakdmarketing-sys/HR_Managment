@@ -8,12 +8,13 @@ import {
   subDays,
   subMonths,
 } from "date-fns";
+import { userNow } from "./userTime.js";
 
 export const DATE_PRESETS = [
-  ["This month", () => ({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) })],
-  ["Last month", () => ({ from: startOfMonth(subMonths(new Date(), 1)), to: endOfMonth(subMonths(new Date(), 1)) })],
-  ["Last 30 days", () => ({ from: subDays(new Date(), 29), to: new Date() })],
-  ["This year", () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) })],
+  ["This month", () => ({ from: startOfMonth(userNow()), to: endOfMonth(userNow()) })],
+  ["Last month", () => ({ from: startOfMonth(subMonths(userNow(), 1)), to: endOfMonth(subMonths(userNow(), 1)) })],
+  ["Last 30 days", () => ({ from: subDays(userNow(), 29), to: userNow() })],
+  ["This year", () => ({ from: startOfYear(userNow()), to: endOfYear(userNow()) })],
   ["All time", () => ({ from: undefined, to: undefined })],
 ];
 

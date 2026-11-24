@@ -102,6 +102,8 @@
 .dark .bg-red-50,
 .dark .bg-red-100 { background-color: rgb(239 68 68 / 0.15); }
 .dark .hover\:bg-red-200:hover { background-color: rgb(239 68 68 / 0.25); }
+.dark .hover\:bg-red-50:hover { background-color: rgb(239 68 68 / 0.12); }
+.dark .border-red-200 { border-color: rgb(239 68 68 / 0.35); }
 .dark .text-red-700,
 .dark .text-red-600,
 .dark .hover\:text-red-700:hover { color: #fca5a5; }
@@ -113,6 +115,95 @@
 .dark .border-blue-200 { border-color: rgb(59 130 246 / 0.35); }
 .dark .bg-purple-100 { background-color: rgb(168 85 247 / 0.15); }
 .dark .text-purple-700 { color: #d8b4fe; }
+
+/* Light theme: text-slate-400 (#94a3b8) is 2.6:1 on white, below the 4.5:1 small text needs.
+   Helper text, counts and dates using it get the readable slate-500 shade instead. */
+:root:not(.dark) .text-slate-400 { color: #64748b; }
+
+/* Light utilities that had no dark value: they stayed light in dark mode while the text on
+   them turned light (e.g. unread notifications, Hiring Alerts cards, purple AI panels).
+   Same approach as above: tinted surfaces, light text, low-contrast borders. */
+.dark .bg-gray-50,
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50\/70 { background-color: #131c2f; }
+.dark .bg-gray-100,
+.dark .bg-slate-200,
+.dark .bg-slate-200\/70 { background-color: #1e293b; }
+.dark .hover\:bg-slate-200:hover,
+.dark .hover\:bg-gray-200:hover { background-color: #334155; }
+.dark .hover\:bg-gray-50:hover,
+.dark .hover\:bg-slate-50\/60:hover { background-color: #1e293b; }
+.dark .text-gray-900,
+.dark .text-gray-800 { color: #f1f5f9; }
+.dark .text-gray-700 { color: #e2e8f0; }
+.dark .text-gray-600 { color: #cbd5e1; }
+.dark .text-gray-500 { color: #94a3b8; }
+.dark .border-gray-200,
+.dark .border-slate-200\/70,
+.dark .divide-gray-200 > :not(:last-child) { border-color: #1e293b; }
+.dark .ring-slate-100,
+.dark .ring-slate-200 { --tw-ring-color: #1e293b; }
+
+.dark .bg-teal-100 { background-color: rgb(20 184 166 / 0.2); }
+.dark .bg-teal-50\/40 { background-color: rgb(20 184 166 / 0.08); }
+.dark .bg-teal-50\/60 { background-color: rgb(20 184 166 / 0.14); }
+.dark .text-teal-800,
+.dark .text-teal-900 { color: #5eead4; }
+.dark .ring-teal-200 { --tw-ring-color: rgb(45 212 191 / 0.35); }
+.dark .border-teal-200\/60 { border-color: rgb(45 212 191 / 0.3); }
+
+.dark .bg-amber-50\/70 { background-color: rgb(245 158 11 / 0.12); }
+.dark .hover\:bg-amber-100:hover { background-color: rgb(245 158 11 / 0.22); }
+.dark .text-amber-900 { color: #fde68a; }
+.dark .border-amber-200,
+.dark .border-amber-200\/80 { border-color: rgb(245 158 11 / 0.35); }
+.dark .ring-amber-200 { --tw-ring-color: rgb(245 158 11 / 0.35); }
+
+.dark .text-red-800,
+.dark .text-red-900 { color: #fca5a5; }
+/* Employee deletion dialog: its choice cards and warning panels. */
+.dark .border-red-300,
+.dark .border-red-400,
+.dark .hover\:border-red-300:hover,
+.dark .hover\:border-red-400:hover { border-color: rgb(239 68 68 / 0.45); }
+.dark .border-amber-300,
+.dark .hover\:border-amber-300:hover { border-color: rgb(245 158 11 / 0.4); }
+.dark .bg-orange-50,
+.dark .hover\:bg-orange-50:hover { background-color: rgb(249 115 22 / 0.14); }
+.dark .hover\:border-orange-300:hover { border-color: rgb(249 115 22 / 0.4); }
+.dark .hover\:bg-amber-50:hover { background-color: rgb(245 158 11 / 0.14); }
+.dark .hover\:bg-red-100:hover { background-color: rgb(239 68 68 / 0.22); }
+.dark .ring-red-200 { --tw-ring-color: rgb(239 68 68 / 0.35); }
+.dark .focus\:ring-red-100:focus { --tw-ring-color: rgb(239 68 68 / 0.25); }
+
+.dark .bg-green-50,
+.dark .bg-green-100 { background-color: rgb(16 185 129 / 0.15); }
+.dark .hover\:bg-emerald-100:hover { background-color: rgb(16 185 129 / 0.22); }
+.dark .text-green-700,
+.dark .text-green-800 { color: #6ee7b7; }
+.dark .border-green-200 { border-color: rgb(16 185 129 / 0.35); }
+.dark .ring-emerald-200 { --tw-ring-color: rgb(16 185 129 / 0.35); }
+
+.dark .hover\:bg-blue-100:hover { background-color: rgb(59 130 246 / 0.22); }
+
+.dark .bg-purple-50,
+.dark .bg-purple-50\/60 { background-color: rgb(168 85 247 / 0.14); }
+.dark .bg-purple-50\/40 { background-color: rgb(168 85 247 / 0.1); }
+.dark .bg-purple-50\/20 { background-color: rgb(168 85 247 / 0.07); }
+.dark .text-purple-800,
+.dark .hover\:text-purple-700:hover { color: #d8b4fe; }
+.dark .border-purple-100,
+.dark .border-purple-100\/80,
+.dark .border-purple-200,
+.dark .border-purple-200\/70 { border-color: rgb(168 85 247 / 0.3); }
+
+.dark .bg-indigo-50 { background-color: rgb(99 102 241 / 0.15); }
+.dark .text-indigo-700 { color: #a5b4fc; }
+.dark .border-indigo-200 { border-color: rgb(99 102 241 / 0.35); }
+.dark .bg-sky-50 { background-color: rgb(14 165 233 / 0.15); }
+.dark .text-sky-800 { color: #7dd3fc; }
+.dark .bg-pink-50 { background-color: rgb(236 72 153 / 0.15); }
+.dark .text-pink-700 { color: #f9a8d4; }
 
 /* Date range calendar (react-day-picker) in the app's teal accent. The extra class beats
    the library's own .rdp-root defaults, which load after this file. */
@@ -144,3 +235,174 @@ html.theme-transition,
 html.theme-transition * {
   transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important;
 }
+
+/* Notification module colours */
+.dark .bg-indigo-100 { background-color: rgb(99 102 241 / 0.22); }
+.dark .bg-sky-100 { background-color: rgb(14 165 233 / 0.22); }
+.dark .bg-pink-100 { background-color: rgb(236 72 153 / 0.22); }
+.dark .text-sky-700 { color: #7dd3fc; }
+
+/* Status chips: one palette for every status in the app (see utils/statusStyles.js). */
+.chip-slate  { background: #f1f5f9; color: #475569; box-shadow: inset 0 0 0 1px #cbd5e1; }
+.chip-blue   { background: #eff6ff; color: #1e40af; box-shadow: inset 0 0 0 1px #bfdbfe; }
+.chip-violet { background: #f5f3ff; color: #5b21b6; box-shadow: inset 0 0 0 1px #ddd6fe; }
+.chip-teal   { background: #f0fdfa; color: #115e59; box-shadow: inset 0 0 0 1px #99f6e4; }
+.chip-cyan   { background: #ecfeff; color: #155e75; box-shadow: inset 0 0 0 1px #a5f3fc; }
+.chip-green  { background: #f0fdf4; color: #166534; box-shadow: inset 0 0 0 1px #bbf7d0; }
+.chip-rose   { background: #fff1f2; color: #9f1239; box-shadow: inset 0 0 0 1px #fecdd3; }
+.chip-amber  { background: #fffbeb; color: #92400e; box-shadow: inset 0 0 0 1px #fde68a; }
+.dark .chip-slate  { background: rgb(148 163 184 / 0.14); color: #cbd5e1; box-shadow: inset 0 0 0 1px rgb(148 163 184 / 0.3); }
+.dark .chip-blue   { background: rgb(96 165 250 / 0.14); color: #bfdbfe; box-shadow: inset 0 0 0 1px rgb(96 165 250 / 0.32); }
+.dark .chip-violet { background: rgb(167 139 250 / 0.15); color: #ddd6fe; box-shadow: inset 0 0 0 1px rgb(167 139 250 / 0.32); }
+.dark .chip-teal   { background: rgb(45 212 191 / 0.13); color: #99f6e4; box-shadow: inset 0 0 0 1px rgb(45 212 191 / 0.32); }
+.dark .chip-cyan   { background: rgb(34 211 238 / 0.13); color: #a5f3fc; box-shadow: inset 0 0 0 1px rgb(34 211 238 / 0.32); }
+.dark .chip-green  { background: rgb(74 222 128 / 0.13); color: #bbf7d0; box-shadow: inset 0 0 0 1px rgb(74 222 128 / 0.3); }
+.dark .chip-rose   { background: rgb(251 113 133 / 0.14); color: #fecdd3; box-shadow: inset 0 0 0 1px rgb(251 113 133 / 0.32); }
+.dark .chip-amber  { background: rgb(251 191 36 / 0.13); color: #fde68a; box-shadow: inset 0 0 0 1px rgb(251 191 36 / 0.3); }
+
+/* Row / card hover that stays readable in both themes (text colour never changes). */
+.hover-row { transition: background-color 150ms ease; }
+.hover-row:hover { background: #f8fafc; }
+.dark .hover-row:hover { background: #18243a; }
+.hover-card { transition: border-color 150ms ease, box-shadow 150ms ease; }
+.hover-card:hover { border-color: #99f6e4; box-shadow: 0 1px 8px rgb(15 23 42 / 0.06); }
+.dark .hover-card:hover { border-color: rgb(45 212 191 / 0.4); box-shadow: none; }
+
+/* Small outlined action buttons (links and buttons) used in lists. */
+.action-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; white-space: nowrap; border-radius: 0.5rem; padding: 0.375rem 0.625rem; font-size: 0.75rem; font-weight: 600; line-height: 1rem; color: #334155; background: #fff; box-shadow: inset 0 0 0 1px #cbd5e1; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+.action-btn:hover { background: #f0fdfa; color: #0f766e; box-shadow: inset 0 0 0 1px #5eead4; }
+.dark .action-btn { color: #e2e8f0; background: #0f172a; box-shadow: inset 0 0 0 1px #334155; }
+.dark .action-btn:hover { background: rgb(45 212 191 / 0.14); color: #99f6e4; box-shadow: inset 0 0 0 1px rgb(45 212 191 / 0.45); }
+.action-btn-accent { color: #6d28d9; background: #f5f3ff; box-shadow: inset 0 0 0 1px #ddd6fe; }
+.action-btn-accent:hover { background: #ede9fe; color: #5b21b6; box-shadow: inset 0 0 0 1px #c4b5fd; }
+.dark .action-btn-accent { color: #ddd6fe; background: rgb(167 139 250 / 0.14); box-shadow: inset 0 0 0 1px rgb(167 139 250 / 0.35); }
+.dark .action-btn-accent:hover { background: rgb(167 139 250 / 0.24); color: #ede9fe; box-shadow: inset 0 0 0 1px rgb(167 139 250 / 0.55); }
+.action-btn[aria-disabled="true"], .action-btn-muted { color: #64748b; background: transparent; box-shadow: inset 0 0 0 1px #cbd5e1; border-style: dashed; cursor: default; }
+.action-btn-muted:hover { background: transparent; color: #64748b; }
+.dark .action-btn-muted { color: #94a3b8; background: transparent; box-shadow: inset 0 0 0 1px #334155; }
+.dark .action-btn-muted:hover { background: transparent; color: #94a3b8; }
+
+/* Mail subject label */
+.subject-tag { display: inline-flex; align-items: center; border-radius: 0.375rem; padding: 0 0.375rem; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: #ccfbf1; color: #115e59; }
+.dark .subject-tag { background: rgb(45 212 191 / 0.18); color: #99f6e4; }
+
+
+/* Mailbox rows: unread, last opened and hover. */
+.mail-row { transition: background-color 150ms ease, border-color 150ms ease; }
+.mail-row:hover { background: #f1f5f9; }
+.mail-row-unread { border-left-color: #0d9488; background: #f0fdfa; }
+.mail-row-opened { border-left-color: #0284c7; background: #f0f9ff; }
+.dark .mail-row:hover { background: #18243a; }
+.dark .mail-row-unread { background: rgb(45 212 191 / 0.08); }
+.dark .mail-row-opened { background: rgb(56 189 248 / 0.12); }
+
+/*
+ * Light theme: softer page and surfaces, and one calm palette for messages.
+ * The page is a soft blue-grey and cards a very light cool white, so cards still stand out
+ * without the glare of pure white. Dark mode is untouched (these rules are for html:not(.dark)).
+ */
+:root {
+  --page-bg: #e6ebf2;
+  --surface: #f9fafc;
+  --surface-sunken: #f0f3f8;
+}
+html:not(.dark) .app-bg { background-color: var(--page-bg); }
+html:not(.dark) .bg-white { background-color: var(--surface); }
+html:not(.dark) .bg-slate-50 { background-color: var(--surface-sunken); }
+html:not(.dark) .bg-white\/85 { background-color: rgb(249 250 252 / 0.85); }
+
+/* Message palettes. Warning = warm sand, error = muted rose, info = soft blue,
+   success = soft green, pending = soft violet. The same colours replace the raw Tailwind ones. */
+html:not(.dark) .bg-amber-50 { background-color: #faf3e3; }
+html:not(.dark) .bg-amber-100 { background-color: #f3e5c5; }
+html:not(.dark) .border-amber-200, html:not(.dark) .border-amber-300 { border-color: #e8d6a8; }
+html:not(.dark) .ring-amber-200 { --tw-ring-color: #e8d6a8; }
+html:not(.dark) .text-amber-600, html:not(.dark) .text-amber-700 { color: #8a5a12; }
+html:not(.dark) .text-amber-800, html:not(.dark) .text-amber-900 { color: #6e4710; }
+
+html:not(.dark) .bg-red-50 { background-color: #fbeff0; }
+html:not(.dark) .bg-red-100 { background-color: #f6dcdf; }
+html:not(.dark) .border-red-200, html:not(.dark) .border-red-300 { border-color: #eecace; }
+html:not(.dark) .ring-red-200 { --tw-ring-color: #eecace; }
+html:not(.dark) .text-red-600, html:not(.dark) .text-red-700 { color: #9b2335; }
+html:not(.dark) .text-red-800 { color: #7f1d2c; }
+
+html:not(.dark) .bg-blue-50, html:not(.dark) .bg-sky-50 { background-color: #edf2fa; }
+html:not(.dark) .bg-blue-100 { background-color: #dae6f6; }
+html:not(.dark) .border-blue-200 { border-color: #c9d9ef; }
+html:not(.dark) .text-blue-600, html:not(.dark) .text-blue-700, html:not(.dark) .text-sky-700 { color: #274f89; }
+html:not(.dark) .text-blue-800, html:not(.dark) .text-sky-800 { color: #1e3f6e; }
+
+html:not(.dark) .bg-emerald-50, html:not(.dark) .bg-green-50 { background-color: #edf6f0; }
+html:not(.dark) .bg-emerald-100, html:not(.dark) .bg-green-100 { background-color: #d8ede0; }
+html:not(.dark) .border-emerald-200, html:not(.dark) .border-green-200 { border-color: #c5e1cf; }
+html:not(.dark) .ring-emerald-200 { --tw-ring-color: #c5e1cf; }
+html:not(.dark) .text-emerald-600, html:not(.dark) .text-emerald-700, html:not(.dark) .text-green-600, html:not(.dark) .text-green-700 { color: #1f6243; }
+html:not(.dark) .text-emerald-800, html:not(.dark) .text-green-800 { color: #1a4f37; }
+
+/* Message boxes: <p class="alert alert-warning">…</p>. */
+.alert { border-radius: 0.75rem; border: 1px solid; padding: 0.625rem 0.875rem; font-size: 0.875rem; line-height: 1.35rem; }
+.alert-info    { background: #edf2fa; border-color: #c9d9ef; color: #1e3f6e; }
+.alert-success { background: #edf6f0; border-color: #c5e1cf; color: #1a4f37; }
+.alert-warning { background: #faf3e3; border-color: #e8d6a8; color: #6e4710; }
+.alert-error   { background: #fbeff0; border-color: #eecace; color: #7f1d2c; }
+.alert-pending { background: #f1eff9; border-color: #d8d3ee; color: #473d80; }
+.dark .alert-info    { background: rgb(96 165 250 / 0.12); border-color: rgb(96 165 250 / 0.3); color: #bfdbfe; }
+.dark .alert-success { background: rgb(74 222 128 / 0.11); border-color: rgb(74 222 128 / 0.28); color: #bbf7d0; }
+.dark .alert-warning { background: rgb(251 191 36 / 0.11); border-color: rgb(251 191 36 / 0.28); color: #fde68a; }
+.dark .alert-error   { background: rgb(251 113 133 / 0.12); border-color: rgb(251 113 133 / 0.3); color: #fecdd3; }
+.dark .alert-pending { background: rgb(167 139 250 / 0.13); border-color: rgb(167 139 250 / 0.3); color: #ddd6fe; }
+
+/* Subtle motion: dialogs, status changes and list rows. Off when the user asks for less motion. */
+@keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes status-changed { from { transform: scale(0.96); filter: brightness(1.12); } to { transform: none; filter: none; } }
+.modal-panel { animation: modal-in 160ms ease-out; }
+.modal-backdrop { animation: fade-in 160ms ease-out; }
+.status-select { animation: status-changed 260ms ease-out; }
+.row-in { animation: fade-in 220ms ease-out; }
+/* The native option list keeps the page's colours, not the chip's. */
+.status-select select option { background: #fff; color: #1e293b; }
+.dark .status-select select option { background: #0f172a; color: #e2e8f0; }
+@media (prefers-reduced-motion: reduce) {
+  .modal-panel, .modal-backdrop, .status-select, .row-in { animation: none; }
+}
+
+/* Phones: long names, emails and job titles wrap instead of pushing the page sideways. */
+@media (max-width: 640px) {
+  [data-testid="app-content"] .grid > * { min-width: 0; }
+  [data-testid="app-content"] :where(h2, h3, h4, p, dd, a, span, li) { overflow-wrap: anywhere; }
+  [data-testid="app-content"] :where(span, p, a) > :where(svg) { flex-shrink: 0; }
+  [data-testid="app-content"] select { max-width: 100%; }
+}
+
+/* Notifications (utils/toast): one calm card with a coloured edge for its kind. */
+.hr-toasts { --toastify-toast-width: 25rem; --toastify-toast-min-height: 56px; --toastify-font-family: inherit; }
+.hr-toasts .Toastify__toast { border-radius: 14px; border-left: 4px solid #64748b; font-size: 0.875rem; font-weight: 500; line-height: 1.45; box-shadow: 0 12px 32px rgb(15 23 42 / 0.18); overflow-wrap: anywhere; }
+.hr-toasts .Toastify__toast--success { border-left-color: #0f766e; }
+.hr-toasts .Toastify__toast--error { border-left-color: #be123c; }
+.hr-toasts .Toastify__toast--warning { border-left-color: #b45309; }
+.hr-toasts .Toastify__toast--info { border-left-color: #1d4ed8; }
+@media (max-width: 480px) {
+  /* Below the menu, theme and notification buttons, so they stay usable. */
+  .hr-toasts.Toastify__toast-container { top: 4.5rem; right: 0.5rem; left: 0.5rem; width: auto; transform: none; }
+  .hr-toasts .Toastify__toast { margin-bottom: 0.4rem; border-radius: 12px; font-size: 0.8125rem; }
+}
+
+/* Delete: a purple button whose bin swallows the word (components/ui/deleteAnimation.js). */
+.btn-delete { background: linear-gradient(135deg, #a347b8 0%, #7b1f99 55%, #520f6e 100%); color: #fff; border: 1px solid transparent; box-shadow: 0 6px 14px -8px rgb(82 15 110 / 0.7); }
+.btn-delete:hover:not(:disabled) { filter: brightness(1.08); }
+.btn-delete:focus-visible { outline: 2px solid #c084fc; outline-offset: 2px; }
+.btn-delete.is-eating { opacity: 1 !important; }
+.eat { display: inline-flex; align-items: center; white-space: pre; position: relative; }
+.eat-bin { width: 1.25em; height: 1.25em; margin-right: 0.45em; position: relative; z-index: 1; overflow: visible; }
+.eat-lid { transform-origin: 4px 7px; }
+.eat-fill { transform: scaleY(0); transform-origin: 12px 19.5px; }
+.eat-letter { display: inline-block; white-space: pre; }
+.eat-ring { position: absolute; opacity: 0; pointer-events: none; }
+.eat-ring circle { stroke: #7b1f99; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 75; }
+.dark .eat-ring circle { stroke: #d8a4e8; }
+
+/* Loading and "nothing found" inside a wide table: kept within the screen on a phone, where the
+   table itself scrolls sideways. On wider screens it is simply the width of the cell. */
+.table-state { position: sticky; left: 0; width: min(100%, calc(100vw - 6rem)); }

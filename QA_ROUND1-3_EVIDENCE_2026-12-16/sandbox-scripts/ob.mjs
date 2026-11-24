@@ -1,0 +1,2 @@
+const base="http://127.0.0.1:8085/v1/projects/demo-hrms-test/databases/(default)/documents"; const h={Authorization:"Bearer owner"};
+for (const c of ["emailOutbox","recruitmentSentEmails"]){const o=await fetch(`${base}/${c}?pageSize=100`,{headers:h}).then(r=>r.json()); console.log("==",c,(o.documents||[]).length); for(const d of (o.documents||[]).slice(-4)){const f=d.fields||{}; console.log("  ",["to","status","subject","error","errorCode","kind","trigger"].map(k=>f[k]&&k+"="+String(Object.values(f[k])[0]).slice(0,80)).filter(Boolean).join(" | "));}}

@@ -1,0 +1,1107 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "-c",
+      "playwright.qa.config.js",
+      "tests-qa/08"
+    ],
+    "configFile": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\playwright.qa.config.js",
+    "rootDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\pavit\\AppData\\Local\\Temp\\claude\\s\\402836041946\\scratchpad\\qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "snapshotDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:5199",
+          "trace": "off",
+          "screenshot": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-08.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "08-not-run.qa.spec.js",
+      "file": "08-not-run.qa.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "NR-001 | Profile photo upload: Upload a profile photo for an employee and see it in the list",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-001\",\"module\":\"Employee Management\",\"feature\":\"Profile photo upload\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Upload a profile photo for an employee and see it in the list\",\"expected\":\"Photo saved and shown\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Needs a real image file picker; not scripted in this audit. The photo API was not exercised."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs a real image file picker; not scripted in this audit. The photo API was not exercised.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 6,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.059Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-001\",\"module\":\"Employee Management\",\"feature\":\"Profile photo upload\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Upload a profile photo for an employee and see it in the list\",\"expected\":\"Photo saved and shown\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Needs a real image file picker; not scripted in this audit. The photo API was not exercised."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs a real image file picker; not scripted in this audit. The photo API was not exercised.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-b94cfa38cee1c821b3f0",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-002 | Identity document OCR: Upload an identity document and read the extracted details",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-002\",\"module\":\"Security & Permissions\",\"feature\":\"Identity document OCR\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Upload an identity document and read the extracted details\",\"expected\":\"Details extracted for HR to confirm\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Hosted OCR is not part of the emulator sandbox and no fictional identity image was prepared."
+                },
+                {
+                  "type": "skip",
+                  "description": "Hosted OCR is not part of the emulator sandbox and no fictional identity image was prepared.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 2,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.144Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-002\",\"module\":\"Security & Permissions\",\"feature\":\"Identity document OCR\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Upload an identity document and read the extracted details\",\"expected\":\"Details extracted for HR to confirm\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Hosted OCR is not part of the emulator sandbox and no fictional identity image was prepared."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Hosted OCR is not part of the emulator sandbox and no fictional identity image was prepared.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-299c6b861decd9eb901b",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-003 | Voice-note answers: Record a voice note as the answer to a voice-note question",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-003\",\"module\":\"Questionnaires & Assessments\",\"feature\":\"Voice-note answers\",\"role\":\"Candidate\",\"severity\":\"Medium\",\"scenario\":\"Record a voice note as the answer to a voice-note question\",\"expected\":\"Audio saved; HR can play it\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Needs a microphone; the headless browser has none. Written answers to the same questions were tested (QJOB cases)."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs a microphone; the headless browser has none. Written answers to the same questions were tested (QJOB cases).",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.175Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-003\",\"module\":\"Questionnaires & Assessments\",\"feature\":\"Voice-note answers\",\"role\":\"Candidate\",\"severity\":\"Medium\",\"scenario\":\"Record a voice note as the answer to a voice-note question\",\"expected\":\"Audio saved; HR can play it\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Needs a microphone; the headless browser has none. Written answers to the same questions were tested (QJOB cases)."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs a microphone; the headless browser has none. Written answers to the same questions were tested (QJOB cases).",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-7f8182f96a2e507db05a",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-004 | Leave attachment: Attach a medical certificate to a leave request and download it",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-004\",\"module\":\"Leave Management\",\"feature\":\"Leave attachment\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Attach a medical certificate to a leave request and download it\",\"expected\":\"File stored and downloadable\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "File upload was not scripted in this audit."
+                },
+                {
+                  "type": "skip",
+                  "description": "File upload was not scripted in this audit.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.196Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-004\",\"module\":\"Leave Management\",\"feature\":\"Leave attachment\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Attach a medical certificate to a leave request and download it\",\"expected\":\"File stored and downloadable\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "File upload was not scripted in this audit."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "File upload was not scripted in this audit.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-04078c1ba4d8098a4433",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-005 | Payslip PDF layout: Compare a generated payslip PDF with the approved layout",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-005\",\"module\":\"Payroll & Salary\",\"feature\":\"Payslip PDF layout\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Compare a generated payslip PDF with the approved layout\",\"expected\":\"Layout matches\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Needs a person to judge the layout; the calculations behind it were tested (PAY cases)."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs a person to judge the layout; the calculations behind it were tested (PAY cases).",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.210Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-005\",\"module\":\"Payroll & Salary\",\"feature\":\"Payslip PDF layout\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Compare a generated payslip PDF with the approved layout\",\"expected\":\"Layout matches\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Needs a person to judge the layout; the calculations behind it were tested (PAY cases)."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs a person to judge the layout; the calculations behind it were tested (PAY cases).",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-fa268abc1125c0df3f84",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-006 | Real payroll run: Run payroll for a real month and pay staff",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-006\",\"module\":\"Payroll & Salary\",\"feature\":\"Real payroll run\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"Run payroll for a real month and pay staff\",\"expected\":\"Paid with reference\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Forbidden in this audit: no real payroll, no real payments."
+                },
+                {
+                  "type": "skip",
+                  "description": "Forbidden in this audit: no real payroll, no real payments.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.225Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-006\",\"module\":\"Payroll & Salary\",\"feature\":\"Real payroll run\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"Run payroll for a real month and pay staff\",\"expected\":\"Paid with reference\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Forbidden in this audit: no real payroll, no real payments."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Forbidden in this audit: no real payroll, no real payments.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-c154ee6d2a0deee42ee6",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-007 | Real email and WhatsApp to candidates: Send an interview invitation by email and WhatsApp",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-007\",\"module\":\"Recruitment & Jobs\",\"feature\":\"Real email and WhatsApp to candidates\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"Send an interview invitation by email and WhatsApp\",\"expected\":\"Delivered once, recorded in send history\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Forbidden in this audit: no real messages may be sent. Sending was never switched on in the sandbox."
+                },
+                {
+                  "type": "skip",
+                  "description": "Forbidden in this audit: no real messages may be sent. Sending was never switched on in the sandbox.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.239Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-007\",\"module\":\"Recruitment & Jobs\",\"feature\":\"Real email and WhatsApp to candidates\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"Send an interview invitation by email and WhatsApp\",\"expected\":\"Delivered once, recorded in send history\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Forbidden in this audit: no real messages may be sent. Sending was never switched on in the sandbox."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Forbidden in this audit: no real messages may be sent. Sending was never switched on in the sandbox.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-36409ac7b3da8d615c7c",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-008 | CV AI review: Upload a CV and read the AI summary",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-008\",\"module\":\"Recruitment & Jobs\",\"feature\":\"CV AI review\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Upload a CV and read the AI summary\",\"expected\":\"Summary shown for HR to confirm\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Needs an AI service key; none is configured in the sandbox (the assistant correctly answers not set up: SET-014)."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs an AI service key; none is configured in the sandbox (the assistant correctly answers not set up: SET-014).",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.253Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-008\",\"module\":\"Recruitment & Jobs\",\"feature\":\"CV AI review\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Upload a CV and read the AI summary\",\"expected\":\"Summary shown for HR to confirm\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Needs an AI service key; none is configured in the sandbox (the assistant correctly answers not set up: SET-014)."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs an AI service key; none is configured in the sandbox (the assistant correctly answers not set up: SET-014).",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-ee80d67d0e5491dc228d",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-009 | WhatsApp inbound webhook: Receive a candidate's WhatsApp reply",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-009\",\"module\":\"Recruitment & Jobs\",\"feature\":\"WhatsApp inbound webhook\",\"role\":\"System\",\"severity\":\"Medium\",\"scenario\":\"Receive a candidate's WhatsApp reply\",\"expected\":\"Reply stored in the chat\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Needs the real WhatsApp provider to call the webhook."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs the real WhatsApp provider to call the webhook.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 2,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.273Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-009\",\"module\":\"Recruitment & Jobs\",\"feature\":\"WhatsApp inbound webhook\",\"role\":\"System\",\"severity\":\"Medium\",\"scenario\":\"Receive a candidate's WhatsApp reply\",\"expected\":\"Reply stored in the chat\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Needs the real WhatsApp provider to call the webhook."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs the real WhatsApp provider to call the webhook.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-1b0ed39845666332eb50",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-010 | Work report file upload: Upload a monthly report file through an employee's private link",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-010\",\"module\":\"Reports & Analytics\",\"feature\":\"Work report file upload\",\"role\":\"Employee (link)\",\"severity\":\"Medium\",\"scenario\":\"Upload a monthly report file through an employee's private link\",\"expected\":\"File stored; report waits for review\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "File upload was not scripted; link creation and bad-token refusal were tested (WR-004)."
+                },
+                {
+                  "type": "skip",
+                  "description": "File upload was not scripted; link creation and bad-token refusal were tested (WR-004).",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.290Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-010\",\"module\":\"Reports & Analytics\",\"feature\":\"Work report file upload\",\"role\":\"Employee (link)\",\"severity\":\"Medium\",\"scenario\":\"Upload a monthly report file through an employee's private link\",\"expected\":\"File stored; report waits for review\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "File upload was not scripted; link creation and bad-token refusal were tested (WR-004)."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "File upload was not scripted; link creation and bad-token refusal were tested (WR-004).",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-185d6bb703dd0e48f5b8",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-011 | Other browsers: Repeat the responsive walk in Firefox, Safari and Edge",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-011\",\"module\":\"UI & Responsive\",\"feature\":\"Other browsers\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Repeat the responsive walk in Firefox, Safari and Edge\",\"expected\":\"Same results\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Only Chromium is installed for the test runner."
+                },
+                {
+                  "type": "skip",
+                  "description": "Only Chromium is installed for the test runner.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 0,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.308Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-011\",\"module\":\"UI & Responsive\",\"feature\":\"Other browsers\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Repeat the responsive walk in Firefox, Safari and Edge\",\"expected\":\"Same results\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Only Chromium is installed for the test runner."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Only Chromium is installed for the test runner.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-114f9afa443abd09e66e",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-012 | Screen-reader and contrast audit: Check screen-reader order, labels and colour contrast on key pages",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-012\",\"module\":\"UI & Responsive\",\"feature\":\"Screen-reader and contrast audit\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Check screen-reader order, labels and colour contrast on key pages\",\"expected\":\"No blocking accessibility problems\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Needs a dedicated accessibility tool or a person with a screen reader. Keyboard-only sign-in was tested (RESP-T01)."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs a dedicated accessibility tool or a person with a screen reader. Keyboard-only sign-in was tested (RESP-T01).",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 0,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.331Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-012\",\"module\":\"UI & Responsive\",\"feature\":\"Screen-reader and contrast audit\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Check screen-reader order, labels and colour contrast on key pages\",\"expected\":\"No blocking accessibility problems\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Needs a dedicated accessibility tool or a person with a screen reader. Keyboard-only sign-in was tested (RESP-T01)."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs a dedicated accessibility tool or a person with a screen reader. Keyboard-only sign-in was tested (RESP-T01).",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-fb4666827f2dd37065b5",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-013 | Load and speed: Open the employee list with thousands of employees and many concurrent users",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-013\",\"module\":\"Security & Permissions\",\"feature\":\"Load and speed\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Open the employee list with thousands of employees and many concurrent users\",\"expected\":\"Fast and stable\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "No load-testing tool or large dataset was prepared; the sandbox holds a few dozen records."
+                },
+                {
+                  "type": "skip",
+                  "description": "No load-testing tool or large dataset was prepared; the sandbox holds a few dozen records.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.342Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-013\",\"module\":\"Security & Permissions\",\"feature\":\"Load and speed\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Open the employee list with thousands of employees and many concurrent users\",\"expected\":\"Fast and stable\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "No load-testing tool or large dataset was prepared; the sandbox holds a few dozen records."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "No load-testing tool or large dataset was prepared; the sandbox holds a few dozen records.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-2ee0d3b0a3fb8573dc38",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "NR-014 | Live-site checks: Repeat key checks on the deployed website",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"NR-014\",\"module\":\"Security & Permissions\",\"feature\":\"Live-site checks\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"Repeat key checks on the deployed website\",\"expected\":\"Same as local\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Forbidden in this audit: only the Firebase Emulator and fictional data were used."
+                },
+                {
+                  "type": "skip",
+                  "description": "Forbidden in this audit: only the Firebase Emulator and fictional data were used.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:43.357Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"NR-014\",\"module\":\"Security & Permissions\",\"feature\":\"Live-site checks\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"Repeat key checks on the deployed website\",\"expected\":\"Same as local\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Forbidden in this audit: only the Firebase Emulator and fictional data were used."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Forbidden in this audit: only the Firebase Emulator and fictional data were used.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "a32cfe2cecd5dd679e23-6a9d79b61335423218e8",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-22T20:28:41.863Z",
+    "duration": 1557.742,
+    "expected": 0,
+    "skipped": 14,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

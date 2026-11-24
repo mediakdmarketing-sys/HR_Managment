@@ -62,15 +62,51 @@ test("parses the HR Portal daily format without converting source hour values", 
   assert.equal(record.workingHours, undefined);
 });
 
-test("parses the payroll monthly summary as a separate source record", () => {
+// The monthly summary uses the simplified format: the columns below are read, and any other column
+// in an older, longer export is ignored.
+const MONTHLY_HEADER = ["Employee", "Email", "Department", "Month", "Days Present", "Total Hours", "Full Days", "Half Days", "Other Hours"];
+
+test("parses the monthly summary as a separate source record", () => {
+  const [record] = parseAttendanceCsv(
+    `${MONTHLY_HEADER.join(",")}\nJane,jane@example.com,HR,2026-11,5,37.15,4,1,0.5\n`,
+    "monthly",
+  );
+  assert.equal(record.recordType, "monthlySummary");
+  assert.equal(record.name, "Jane");
+  assert.equal(record.email, "jane@example.com");
+  assert.equal(record.department, "HR");
+  assert.equal(record.month, "2026-11");
+  assert.equal(record.daysPresent, "5");
+  assert.equal(record.totalHoursSource, "37.15");
+  assert.equal(record.fullDays, "4");
+  assert.equal(record.halfDays, "1");
+  assert.equal(record.otherHoursSource, "0.5");
+  assert.equal(record.invalidReason, undefined);
+});
+
+test("an older, longer monthly export still parses; its extra columns are ignored", () => {
   const [record] = parseAttendanceCsv(
     "Employee ID,Employee,Email,Department,Month,Days Present,Total Hours,Worked,Break,Idle,Flagged Days,Full Days,Half Days,Other Days,Other Hours,Base Pay (USD),Bonus (USD),Net Pay (USD),Days Without Rate,Synced\n" +
       "EMP001,Jane,jane@example.com,HR,2026-11,5,37.15,37h 8m,4h 1m,0s,3,0,0,0,0,0,0,0,0,false\n",
     "monthly",
   );
   assert.equal(record.recordType, "monthlySummary");
+  assert.equal(record.employeeId, "EMP001");
   assert.equal(record.month, "2026-11");
   assert.equal(record.totalHoursSource, "37.15");
-  assert.equal(record.worked, "37h 8m");
-  assert.equal(record.netPayUsd, "0");
+  assert.equal(record.invalidReason, undefined);
+  for (const dropped of ["worked", "netPayUsd", "basePayUsd", "flaggedDays"]) assert.equal(dropped in record, false, dropped);
+});
+
+test("a monthly summary missing a required column is refused with the column named", () => {
+  for (const missing of MONTHLY_HEADER) {
+    const kept = MONTHLY_HEADER.filter((name) => name !== missing);
+    const csv = `${kept.join(",")}\n${kept.map(() => "x").join(",")}\n`;
+    assert.throws(() => parseAttendanceCsv(csv, "monthly"), new RegExp(`${missing}`), missing);
+  }
+});
+
+test("a monthly row with the wrong number of columns is flagged", () => {
+  const [record] = parseAttendanceCsv(`${MONTHLY_HEADER.join(",")}\nJane,jane@example.com,HR,2026-11,5\n`, "monthly");
+  assert.match(record.invalidReason, /Expected 9 columns but found 5/);
 });

@@ -47,7 +47,17 @@ export const createFakeFirestore = (seed = {}, { latencyMs = 0 } = {}) => {
       const existing = store(collectionName).get(id);
       store(collectionName).set(id, options.merge && existing ? deepMerge(existing, data) : clone(data));
     },
+    // Like Firestore, create refuses to replace an existing document.
+    create(data) {
+      if (store(collectionName).has(id)) throw Object.assign(new Error("already exists"), { code: 6 });
+      store(collectionName).set(id, clone(data));
+    },
     async delete() { store(collectionName).delete(id); },
+    async update(patch) {
+      const existing = store(collectionName).get(id);
+      if (!existing) throw Object.assign(new Error("not found"), { code: 5 });
+      store(collectionName).set(id, { ...existing, ...clone(patch) });
+    },
   });
 
   const query = (collectionName, filters = [], limit = Infinity) => ({
@@ -57,23 +67,41 @@ export const createFakeFirestore = (seed = {}, { latencyMs = 0 } = {}) => {
     },
     limit(count) { return query(collectionName, filters, count); },
     doc(id) { return docRef(collectionName, id); },
+    async add(data) {
+      const ref = docRef(collectionName, `auto-${store(collectionName).size + 1}`);
+      ref.create(data);
+      return ref;
+    },
     async get() {
       await pause();
       const docs = [...store(collectionName).entries()]
         .filter(([, data]) => filters.every(([field, value]) => data[field] === value))
         .slice(0, limit)
-        .map(([id, data]) => snapshotOf(id, data));
+        .map(([id, data]) => ({ ...snapshotOf(id, data), ref: docRef(collectionName, id) }));
       return { empty: docs.length === 0, docs, size: docs.length };
     },
   });
 
   return {
     collection: (name) => query(name),
+    // Like Firestore's write batch: nothing is written until commit.
+    batch() {
+      const pending = [];
+      const batch = {
+        set: (ref, data, options) => { pending.push(() => ref.set(data, options)); return batch; },
+        update: (ref, patch) => { pending.push(() => ref.update(patch)); return batch; },
+        delete: (ref) => { pending.push(() => ref.delete()); return batch; },
+        async commit() { for (const apply of pending) await apply(); },
+      };
+      return batch;
+    },
     runTransaction(work) {
       const run = transactionQueue.then(() => {
         const transaction = {
           get: (ref) => ref.get(),
           set: (ref, data, options) => { ref.set(data, options); return transaction; },
+          create: (ref, data) => { ref.create(data); return transaction; },
+          update: (ref, data) => { ref.update(data); return transaction; },
           delete: (ref) => { ref.delete(); return transaction; },
         };
         return work(transaction);

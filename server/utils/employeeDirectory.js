@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { canonicalDepartment, departmentList, departmentOptions } from "./departments.js";
 
 export const EMPLOYMENT_COUNTRIES = [
   {
@@ -47,6 +48,7 @@ export const EMPLOYEE_CSV_HEADERS = [
   "email",
   "role",
   "department",
+  "status",
   "countryOfEmployment",
   "countryCode",
   "address",
@@ -141,11 +143,36 @@ const normalizeEmployeeId = (value) => {
   return id;
 };
 
-export const validateEmployeeInput = (input) => {
+const normalizeStatus = (value) => {
+  const trimmed = String(value || "").trim();
+  const lower = trimmed.toLowerCase();
+  
+  if (lower === "active") return "Active";
+  if (lower === "not active" || lower === "inactive") return "Not Active";
+  if (lower === "archived") return "Archived";
+  
+  return trimmed; // Return original if no match (will fail validation)
+};
+
+// A department is accepted when it is on the standard list or already in use (`knownDepartments`),
+// whatever its capitalisation; it is stored with the accepted spelling. Without a list (pure
+// callers) only the standard spelling is normalised and other text is kept as typed.
+// `managed` is the list HR keeps in Settings > Departments; without it the starting list is used.
+const resolveDepartment = (value, knownDepartments, managed) => {
+  const accepted = canonicalDepartment(value, knownDepartments || [], managed);
+  if (accepted) return accepted;
+  if (!Array.isArray(knownDepartments)) return value;
+  throw employeeError(`Choose a department from the list: ${departmentList(departmentOptions(knownDepartments, managed))}.`);
+};
+
+export const validateEmployeeInput = (input, { knownDepartments, departments } = {}) => {
   const name = String(input.name || "").trim();
   const email = normalizeEmployeeEmail(input.email);
   const role = String(input.role || "Employee").trim();
   const department = String(input.department || "").trim();
+  const status = normalizeStatus(input.status);
+  
+  // REQUIRED FIELDS - Exactly 5 core fields are mandatory
   if (name.length < 2 || name.length > 100) {
     throw employeeError("Employee name must be between 2 and 100 characters.");
   }
@@ -161,64 +188,93 @@ export const validateEmployeeInput = (input) => {
   if (!department || department.length > 100) {
     throw employeeError("Employee department is required and must be 100 characters or fewer.");
   }
+  const departmentName = resolveDepartment(department, knownDepartments, departments);
+  if (!status || !["Active", "Not Active", "Archived"].includes(status)) {
+    throw employeeError("Employee status is required. Accepted values: 'Active', 'active', 'Not Active', 'inactive', or 'Archived'.");
+  }
+  
+  // Date of Birth (Birthday) - OPTIONAL
+  const dateOfBirth = String(input.dateOfBirth || "").trim();
+  if (dateOfBirth && (!validIsoDate(dateOfBirth) || new Date(`${dateOfBirth}T00:00:00Z`) > new Date())) {
+    throw employeeError("Birthday must be a valid past YYYY-MM-DD date.");
+  }
 
-  const country = normalizeCountry(input);
+  // OPTIONAL FIELDS - Country of Employment
+  let country = null;
+  const hasCountryInput = input.countryCode || input.countryOfEmployment;
+  if (hasCountryInput) {
+    country = normalizeCountry(input);
+  }
+
+  // OPTIONAL FIELDS - Contact and Address
   const phone = String(input.phone || "").trim();
-  if (!/^\+?[0-9\s()-]{7,20}$/.test(phone)) {
-    throw employeeError("A valid employee phone number is required.");
+  if (phone && !/^\+?[0-9\s()-]{7,20}$/.test(phone)) {
+    throw employeeError("Phone number format is not valid.");
   }
+  
   const address = String(input.address || "").trim();
+  if (address.length > 250) {
+    throw employeeError("Address must be 250 characters or fewer.");
+  }
+  
   const city = String(input.city || "").trim();
+  if (city.length > 100) {
+    throw employeeError("City must be 100 characters or fewer.");
+  }
+  
   const addressCountry = String(input.country || "").trim();
-  if (!address || address.length > 250) {
-    throw employeeError("Address is required and must be 250 characters or fewer.");
+  if (addressCountry.length > 100) {
+    throw employeeError("Country must be 100 characters or fewer.");
   }
-  if (!city || city.length > 100) {
-    throw employeeError("City is required and must be 100 characters or fewer.");
-  }
-  if (!addressCountry || addressCountry.length > 100) {
-    throw employeeError("Country is required and must be 100 characters or fewer.");
-  }
+  
   const postalCode = String(input.postalCode || "").trim();
   const pinCode = String(input.pinCode || "").trim();
-  if (country.code === "LK" && !/^\d{5}$/.test(postalCode)) {
-    throw employeeError("Enter a valid five-digit Sri Lankan postal code.");
+  
+  // Postal/PIN code validation only if country is provided
+  if (country) {
+    if (country.code === "LK" && postalCode && !/^\d{5}$/.test(postalCode)) {
+      throw employeeError("Sri Lankan postal code must be five digits.");
+    }
+    if (country.code === "IN" && pinCode && !/^\d{6}$/.test(pinCode)) {
+      throw employeeError("Indian PIN code must be six digits.");
+    }
   }
-  if (country.code === "IN" && !/^\d{6}$/.test(pinCode)) {
-    throw employeeError("Enter a valid six-digit Indian PIN code.");
-  }
+  
+  // OPTIONAL FIELDS - Designation and Joining Date
   const designation = String(input.designation || "").trim();
-  if (!designation || designation.length > 100) {
-    throw employeeError("Designation is required and must be 100 characters or fewer.");
+  if (designation.length > 100) {
+    throw employeeError("Designation must be 100 characters or fewer.");
   }
+  
   const joiningDate = String(input.joiningDate || "").trim();
-  if (!joiningDate || !validIsoDate(joiningDate)) {
-    throw employeeError("Joining date is required and must be a valid YYYY-MM-DD date.");
+  if (joiningDate && !validIsoDate(joiningDate)) {
+    throw employeeError("Joining date must be a valid YYYY-MM-DD date.");
   }
+  
+  // OPTIONAL FIELDS - Personal Email
   const personalEmail = normalizeEmployeeEmail(input.personalEmail);
   if (personalEmail && (personalEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personalEmail))) {
     throw employeeError("Personal email is not valid.");
   }
-  const dateOfBirth = String(input.dateOfBirth || "").trim();
-  if (dateOfBirth && (!validIsoDate(dateOfBirth) || new Date(`${dateOfBirth}T00:00:00Z`) > new Date())) {
-    throw employeeError("Date of birth is not valid.");
-  }
+
+  // OPTIONAL FIELDS - Bank Details
   const selectedBank = String(input.bankName || "").trim();
   const otherBankName = String(input.otherBankName || "").trim();
   const bankName =
     ["others", "other bank"].includes(selectedBank.toLowerCase())
       ? otherBankName
       : selectedBank;
-  if (!bankName || bankName.length > 80) {
-    throw employeeError("A valid bank name is required.");
+  if (bankName.length > 80) {
+    throw employeeError("Bank name must be 80 characters or fewer.");
   }
 
   const accountHolderName = String(input.accountHolderName || "").trim();
-  if (accountHolderName.length < 2 || accountHolderName.length > 120) {
-    throw employeeError("Account holder name is required and must be 120 characters or fewer.");
+  if (accountHolderName && (accountHolderName.length < 2 || accountHolderName.length > 120)) {
+    throw employeeError("Account holder name must be between 2 and 120 characters.");
   }
+  
   const accountNumber = String(input.accountNumber || "").replace(/[\s-]/g, "");
-  if (!/^\d{6,20}$/.test(accountNumber)) {
+  if (accountNumber && !/^\d{6,20}$/.test(accountNumber)) {
     throw employeeError("Bank account number must contain 6 to 20 digits.");
   }
 
@@ -227,6 +283,7 @@ export const validateEmployeeInput = (input) => {
   const bankBranchCode = String(input.bankBranchCode || "").trim().toUpperCase();
   const micrCode = String(input.micrCode || "").trim().toUpperCase();
   const ifscCode = String(input.ifscCode || "").trim().toUpperCase();
+  
   if (bankBranch.length > 100) {
     throw employeeError("Bank branch must be 100 characters or fewer.");
   }
@@ -239,10 +296,12 @@ export const validateEmployeeInput = (input) => {
   if (micrCode && !/^[A-Z0-9-]{1,20}$/.test(micrCode)) {
     throw employeeError("MICR code is not valid.");
   }
-  if (country.code === "IN" && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode)) {
-    throw employeeError("A valid 11-character IFSC code is required for India.");
+  
+  // IFSC validation only if country is India
+  if (country && country.code === "IN" && ifscCode && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode)) {
+    throw employeeError("Indian IFSC code must be a valid 11-character code.");
   }
-  if (country.code === "LK" && ifscCode) {
+  if (country && country.code === "LK" && ifscCode) {
     throw employeeError("IFSC codes are only used for India; use the Sri Lankan branch fields instead.");
   }
 
@@ -256,14 +315,15 @@ export const validateEmployeeInput = (input) => {
     name,
     email,
     role,
-    department,
-    countryOfEmployment: country.name,
-    countryCode: country.code,
+    department: departmentName,
+    status,
+    countryOfEmployment: country ? country.name : "",
+    countryCode: country ? country.code : "",
     address,
     city,
     country: addressCountry,
-    postalCode: country.code === "LK" ? postalCode : "",
-    pinCode: country.code === "IN" ? pinCode : "",
+    postalCode: country && country.code === "LK" ? postalCode : "",
+    pinCode: country && country.code === "IN" ? pinCode : "",
     phone,
     personalEmail,
     dateOfBirth,
@@ -275,7 +335,7 @@ export const validateEmployeeInput = (input) => {
     bankCode,
     bankBranchCode,
     micrCode,
-    ifscCode: country.code === "IN" ? ifscCode : "",
+    ifscCode: country && country.code === "IN" ? ifscCode : "",
     joiningDate,
     lastWorkingDate,
     assignedTeamLead: String(input.assignedTeamLead || "Not assigned").trim(),
@@ -306,7 +366,7 @@ const BANK_FIELDS = [
 const sameValue = (left, right) =>
   String(left ?? "").trim() === String(right ?? "").trim();
 
-export const validateEmployeeUpdate = (current, input) => {
+export const validateEmployeeUpdate = (current, input, { knownDepartments, departments } = {}) => {
   if (Object.prototype.hasOwnProperty.call(input, "password")) {
     throw employeeError("Passwords cannot be changed through employee directory management.", 400);
   }
@@ -463,6 +523,10 @@ export const validateEmployeeUpdate = (current, input) => {
     updates.department = String(updates.department).trim();
     if (!updates.department || updates.department.length > 100) {
       throw employeeError("Employee department is required and must be 100 characters or fewer.");
+    }
+    // An unchanged department is never rewritten, even if it is not on the list.
+    if (updates.department !== String(current.department ?? "").trim()) {
+      updates.department = resolveDepartment(updates.department, knownDepartments, departments);
     }
   }
   if (
@@ -629,6 +693,7 @@ const HEADER_ALIASES = {
   email: ["email", "employeeemail", "companyemail"],
   role: ["role", "jobrole"],
   department: ["department", "dept"],
+  status: ["status", "employeestatus"],
   countryOfEmployment: ["countryofemployment"],
   countryCode: ["countrycode"],
   address: ["address"],
@@ -687,23 +752,14 @@ export const parseEmployeeCsv = (csvContent) => {
     HEADER_ALIASES[field]
       .map((alias) => headerMap.get(alias))
       .find((index) => index !== undefined);
+  
+  // Only 5 core fields are required as CSV headers
   for (const field of [
     "name",
     "email",
     "role",
     "department",
-    "countryOfEmployment",
-    "address",
-    "city",
-    "country",
-    "postalCode",
-    "pinCode",
-    "phone",
-    "designation",
-    "joiningDate",
-    "bankName",
-    "accountHolderName",
-    "accountNumber",
+    "status",
   ]) {
     if (indexFor(field) === undefined) {
       throw employeeError(`CSV must include a ${field} column.`, 400);
@@ -737,7 +793,7 @@ export const buildNewEmployeeRecord = (input, { id, createdAt }) => {
   return {
     id,
     ...employee,
-    status: "Active",
+    // Status comes from validated input (required field)
     workingHours: 8,
     totalBreakHours: 1,
     monthlyTotalWorkingHours: 240,

@@ -1,3 +1,6 @@
+import { approverIdOf } from "../utils/leaveApprover.js";
+import { endDateOf, endDateProblem } from "../utils/employmentEnd.js";
+import { officialToday } from "../utils/officialTime.js";
 import { firestore } from "../config/firebase.js";
 import {
   uploadToStorage,
@@ -6,20 +9,30 @@ import {
   buildPersonnelDocPath,
 } from "../utils/storageUtils.js";
 import { logAudit } from "./auditService.js";
+import { leaveLinkRevoker } from "./leaveLinkRevocation.js";
+import { isEvidenceInUse } from "../utils/evidenceDocument.js";
+import { buildJoiningDateAuditEntry, requireJoiningDateSource } from "../utils/joiningDateSource.js";
 import {
   employeeEmailIndexId,
   EMPLOYMENT_COUNTRIES,
   normalizeEmployeeEmail,
   validateEmployeeUpdate,
 } from "../utils/employeeDirectory.js";
-import { makeEmployeeDirectoryPersistence } from "./employeeDirectoryPersistence.js";
+import { duplicateEmployeeError, makeEmployeeDirectoryPersistence } from "./employeeDirectoryPersistence.js";
+import { departmentOptions } from "../utils/departments.js";
+import { readDepartmentNames } from "./departmentService.js";
+import { UPLOAD_RULES, validateUpload } from "../utils/fileValidation.js";
 
 const employeeCollection = firestore.collection("employees");
 const employeeEmailIndexes = firestore.collection("employeeEmailIndexes");
 const legacyBanksDoc = firestore.collection("settings").doc("banks");
 const employeePersistence = makeEmployeeDirectoryPersistence(firestore);
 
-const toEmployee = (snapshot) => ({ id: snapshot.id, ...snapshot.data() });
+// A user's own time zone choice is theirs alone: it is not part of the employee record others read.
+const toEmployee = (snapshot) => {
+  const { timeZonePreference, ...data } = snapshot.data();
+  return { id: snapshot.id, ...data };
+};
 
 export const getUsersService = async (page = 1, limit = 10, role = "all") => {
   const snapshot = await employeeCollection.get();
@@ -35,6 +48,7 @@ export const getEmployeeOptionsService = async () => {
   const snapshot = await employeeCollection.get();
   const employees = snapshot.docs.map(toEmployee);
   const unique = (key) => [...new Set(employees.map((employee) => employee[key]).filter(Boolean))].sort();
+  const managedDepartments = await readDepartmentNames(firestore);
   const savedBanks = await Promise.all(
     EMPLOYMENT_COUNTRIES.map(async (country) => {
       const countryDoc = await firestore
@@ -66,7 +80,9 @@ export const getEmployeeOptionsService = async () => {
       ]),
     ),
     roles: unique("role"),
-    departments: unique("department"),
+    // Every department in use, plus the managed list on its own (what a new employee or an import template offers).
+    departments: departmentOptions(employees.map((employee) => employee.department), managedDepartments),
+    managedDepartments,
     statuses: unique("status"),
     assignedTeamLeads: employees
       .filter((employee) => /team lead|manager/i.test(employee.role || ""))
@@ -86,15 +102,57 @@ export const getUserByIdService = async (id) => {
   return snapshot.exists ? toEmployee(snapshot) : null;
 };
 
-export const updateUserService = async (id, data, performedBy = "HR Administrator") => {
+// `options`: actor { id, name } and joiningDateSource. Changing, setting or clearing the joining date
+// needs its source and a reason; the audit entry is written in the same transaction as the change,
+// and the source is never stored on the employee record. An unchanged date writes nothing.
+export const updateUserService = async (id, data, performedBy = "HR Administrator", options = {}) => {
   const reference = employeeCollection.doc(id);
   let capturedUpdates = null;
+  // Departments already in use stay valid choices; read them only when the department is being set.
+  const departmentsInUse = data?.department === undefined
+    ? []
+    : (await employeeCollection.get()).docs.map((document) => document.data().department);
+  const listedDepartments = data?.department === undefined ? undefined : await readDepartmentNames(firestore);
   const updated = await firestore.runTransaction(async (transaction) => {
     const freshSnapshot = await transaction.get(reference);
     if (!freshSnapshot.exists) return;
     const current = { ...freshSnapshot.data(), id: freshSnapshot.id };
-    const updates = validateEmployeeUpdate(current, data);
+    const updates = validateEmployeeUpdate(current, data, { knownDepartments: departmentsInUse, departments: listedDepartments });
+    // The joining date: a change needs its source before anything else is written.
+    let joiningEntry = null;
+    if (updates.joiningDate !== undefined) {
+      const nextDate = String(updates.joiningDate ?? "").trim();
+      const previousDate = String(current.joiningDate ?? "").trim();
+      if (nextDate === previousDate) delete updates.joiningDate;
+      else {
+        updates.joiningDate = nextDate;
+        const source = requireJoiningDateSource(options.joiningDateSource, { mode: "edit" });
+        joiningEntry = buildJoiningDateAuditEntry({
+          employeeId: id, previousDate, newDate: nextDate, source, actor: options.actor || { name: performedBy }, arrival: "manual",
+        });
+      }
+    }
+    // An archived employee's end date is checked and audited here too, as on their details page.
+    let endEntry = null;
+    if (current.status === "Archived" && updates.lastWorkingDate !== undefined) {
+      const next = String(updates.lastWorkingDate ?? "").trim();
+      const previous = String(current.lastWorkingDate ?? "").trim();
+      if (next === previous) delete updates.lastWorkingDate;
+      else {
+        const records = (await transaction.get(firestore.collection("attendanceRecords").where("employeeId", "==", id))).docs.map((document) => document.data());
+        const problem = endDateProblem({ employee: current, date: next, records, today: officialToday() });
+        if (problem) throw Object.assign(new Error(problem), { statusCode: 400 });
+        updates.lastWorkingDate = next;
+        updates.lastWorkingDateSource = "manual";
+        updates.lastWorkingDateBeforeArchive = current.lastWorkingDateBeforeArchive ?? endDateOf(current);
+        endEntry = {
+          action: "EMPLOYMENT_END_DATE_CHANGED", employeeId: id, performedBy, timestamp: new Date().toISOString(),
+          details: { previousDate: previous, newDate: next, reason: "Changed in employee details", adminId: options.actor?.id || "" },
+        };
+      }
+    }
     capturedUpdates = updates;
+    const leadName = updates.assignedTeamLead;
     const emailChanged =
       updates.email !== undefined &&
       normalizeEmployeeEmail(updates.email) !== normalizeEmployeeEmail(current.email);
@@ -104,6 +162,10 @@ export const updateUserService = async (id, data, performedBy = "HR Administrato
     const previousEmailReference = employeeEmailIndexReference(current.email);
     const currentEmailIndex = await transaction.get(previousEmailReference);
     const employeesSnapshot = await transaction.get(employeeCollection);
+    // Read before the first write; the revocation itself is saved with the status change.
+    const revokeLeaveLink = updates.status !== undefined && updates.status !== current.status
+      ? await leaveLinkRevoker(transaction, firestore, id)
+      : null;
     if (emailChanged) {
       const emailIndexSnapshot = await transaction.get(nextEmailReference);
       if (
@@ -127,7 +189,14 @@ export const updateUserService = async (id, data, performedBy = "HR Administrato
     } else if (!currentEmailIndex.exists && current.email) {
       transaction.create(previousEmailReference, { employeeId: id });
     }
+    // The approver is also kept by ID, so people who share a name are never confused.
+    if (leadName !== undefined) {
+      updates.assignedTeamLeadId = approverIdOf({ id, assignedTeamLead: leadName }, employeesSnapshot.docs.map((document) => ({ ...document.data(), id: document.id })));
+    }
     if (Object.keys(updates).length) transaction.update(reference, updates);
+    revokeLeaveLink?.({ actor: performedBy, reason: `Employee status changed to ${updates.status}` });
+    if (joiningEntry) transaction.create(firestore.collection("employeeAuditLog").doc(), joiningEntry);
+    if (endEntry) transaction.create(firestore.collection("employeeAuditLog").doc(), endEntry);
     return true;
   });
 
@@ -157,7 +226,9 @@ export const disableUserService = async (id) => {
       error.statusCode = 403;
       throw error;
     }
+    const revokeLeaveLink = snapshot.data().status === "Not Active" ? null : await leaveLinkRevoker(transaction, firestore, id);
     transaction.update(reference, { status: "Not Active" });
+    revokeLeaveLink?.({ actor: "HR", reason: "Employee made inactive" });
     return true;
   });
   return updated ? getUserByIdService(id) : null;
@@ -218,6 +289,11 @@ export const uploadEmployeeDocumentService = async ({
     throw error;
   }
 
+  // A file, when sent, is checked before anything is read or written.
+  const file = fileBase64
+    ? validateUpload({ fileName, contentType: fileType, base64: fileBase64 }, UPLOAD_RULES.personnelDocument)
+    : null;
+
   // Determine document version for this title & category
   const existingSnapshot = await personnelDocuments
     .where("employeeId", "==", employeeId)
@@ -227,15 +303,14 @@ export const uploadEmployeeDocumentService = async ({
   const version = existingSnapshot.size + 1;
 
   const resolvedFileName = fileName || `${category.replace(/\s+/g, "_")}_${Date.now()}`;
-  const resolvedType = fileType || "application/pdf";
+  const resolvedType = file ? file.contentType : "application/pdf";
 
   // Upload to Cloud Storage if file data provided
   let storagePath = null;
   let resolvedSize = Number(fileSize) || 0;
   let fileDataFallback = null;
-  if (fileBase64) {
-    const rawBase64 = fileBase64.replace(/^data:[^;]+;base64,/, "");
-    const buffer = Buffer.from(rawBase64, "base64");
+  if (file) {
+    const buffer = file.bytes;
     const candidatePath = buildPersonnelDocPath(employeeId, resolvedFileName);
     try {
       await uploadToStorage(buffer, candidatePath, resolvedType);
@@ -243,7 +318,7 @@ export const uploadEmployeeDocumentService = async ({
     } catch (storageErr) {
       console.warn("Cloud Storage upload failed, storing fallback in Firestore:", storageErr.message);
       storagePath = null;
-      fileDataFallback = fileBase64;
+      fileDataFallback = `data:${file.contentType};base64,${buffer.toString("base64")}`;
     }
     resolvedSize = buffer.length;
   }
@@ -268,10 +343,14 @@ export const uploadEmployeeDocumentService = async ({
   return { id: ref.id, ...docData };
 };
 
-export const deleteEmployeeDocumentService = async (docId, performedBy) => {
+export const deleteEmployeeDocumentService = async (docId, performedBy, ownerId) => {
   const snap = await personnelDocuments.doc(docId).get();
-  if (!snap.exists) return false;
+  if (!snap.exists || snap.data().employeeId !== ownerId) return false;
   const { storagePath, employeeId } = snap.data();
+  // A file that a saved salary or leave record was filled from is that record's evidence.
+  if (await isEvidenceInUse(firestore, employeeId, docId)) {
+    throw Object.assign(new Error("A saved salary or leave record was filled from this document, so it is kept as evidence. Upload a new version instead."), { statusCode: 409 });
+  }
   // Delete from Cloud Storage first
   if (storagePath) {
     try {
@@ -285,9 +364,10 @@ export const deleteEmployeeDocumentService = async (docId, performedBy) => {
   return true;
 };
 
-export const getEmployeeDocumentService = async (docId) => {
+export const getEmployeeDocumentService = async (docId, ownerId, requestedBy) => {
   const snapshot = await personnelDocuments.doc(docId).get();
-  if (!snapshot.exists) return null;
+  if (!snapshot.exists || snapshot.data().employeeId !== ownerId) return null;
+  await logAudit({ action: "PERSONNEL_DOC_DOWNLOADED", employeeId: ownerId, performedBy: requestedBy || "HR", details: { docId } });
   const data = snapshot.data();
   // Generate a signed URL for download if stored in Cloud Storage
   let downloadUrl = null;

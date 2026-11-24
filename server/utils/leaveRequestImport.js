@@ -1,3 +1,4 @@
+import { workingDatesBetween } from "./leaveDays.js";
 import { createHash } from "node:crypto";
 import { normalizeLeavePolicyName } from "./leavePolicy.js";
 
@@ -290,7 +291,7 @@ export const validateLeaveRequestInput = ({
   sourceName,
   dateFormat = "auto",
 }) => {
-  if (!["hr_manual", "csv", "google_forms"].includes(sourceType)) {
+  if (!["hr_manual", "csv", "google_forms", "employee_portal"].includes(sourceType)) {
     throw validationError("Leave request source is not supported.");
   }
   const employeeId = String(input.employeeId || "").trim();
@@ -351,7 +352,8 @@ export const validateLeaveRequestInput = ({
   if (sourceType === "hr_manual" && !hasSuppliedDays) {
     throw validationError("Requested days are required.");
   }
-  let days = duration;
+  // Unless a figure is supplied, Sunday is not counted. A Sunday-only request keeps its span.
+  let days = workingDatesBetween(startDate, endDate).length || duration;
   if (hasSuppliedDays) {
     const suppliedDays = Number(input.days);
     if (!Number.isFinite(suppliedDays) || suppliedDays <= 0) {
@@ -439,6 +441,20 @@ export const isDuplicateLeaveRequest = (existing, candidate) => {
   );
 };
 
+/**
+ * The same employee already has Pending or Approved leave on one of these dates (QA I-3).
+ * Two leave requests for the same days would be counted twice against the balance and in payroll.
+ */
+export const findOverlappingLeave = (existingRequests, candidate) =>
+  existingRequests.find((existing) =>
+    existing.employeeId === candidate.employeeId &&
+    ["Pending", "Approved"].includes(existing.status) &&
+    existing.startDate <= candidate.endDate &&
+    existing.endDate >= candidate.startDate) || null;
+
+export const overlapMessage = (existing) =>
+  `This overlaps leave ${existing.leaveNumber || "already on file"} (${existing.startDate} to ${existing.endDate}, ${String(existing.status).toLowerCase()}) for the same employee.`;
+
 export const createValidatedLeaveRequest = async ({
   input,
   employees,
@@ -473,13 +489,16 @@ export const processLeaveCsv = async ({
   sourceName,
   dateFormat = "auto",
   createRequestIfAbsent,
+  dryRun = false,
 }) => {
   if (!["csv", "google_forms"].includes(sourceType)) {
     throw csvError("Choose CSV or Google Forms import mode.");
   }
   const rows = parseLeaveCsv(content);
   const result = {
+    dryRun,
     imported: 0,
+    ready: 0,
     duplicated: 0,
     skipped: 0,
     failed: 0,
@@ -509,6 +528,14 @@ export const processLeaveCsv = async ({
           rowNumber: row.rowNumber,
           status: "duplicated",
           message: "Matching request or source reference already exists.",
+        });
+      } else if (dryRun) {
+        result.ready += 1;
+        result.rows.push({
+          rowNumber: row.rowNumber,
+          status: "ready",
+          message: "Ready to import as Pending. Nothing has been saved yet.",
+          request: created.request,
         });
       } else {
         result.imported += 1;

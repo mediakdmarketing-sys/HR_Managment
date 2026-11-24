@@ -117,7 +117,7 @@ test("Firebase recruitment service persists jobs, candidates and applications", 
   const application = await service.create("recruitmentApplications", {
     jobId: job.id,
     candidateId: candidate.id,
-    status: "Applied",
+    status: "Pending",
   });
 
   assert.equal(job.title, "Engineer");
@@ -134,9 +134,9 @@ test("Firebase recruitment service prevents duplicate applications and updates s
   const service = createRecruitmentFirestoreService({ database, bucket: null });
   const job = await service.create("recruitmentJobs", { title: "Designer", status: "Open" });
   const candidate = await service.create("recruitmentCandidates", { name: "Sam", email: "sam@example.test" });
-  await service.create("recruitmentApplications", { jobId: job.id, candidateId: candidate.id, status: "Applied" });
+  await service.create("recruitmentApplications", { jobId: job.id, candidateId: candidate.id, status: "Pending" });
   await assert.rejects(
-    () => service.create("recruitmentApplications", { jobId: job.id, candidateId: candidate.id, status: "Applied" }),
+    () => service.create("recruitmentApplications", { jobId: job.id, candidateId: candidate.id, status: "Pending" }),
     (error) => error.code === "DUPLICATE_RECORD",
   );
 
@@ -220,7 +220,9 @@ test("Firebase recruitment service prevents overlapping candidate interviews and
   const replacement = await service.create("recruitmentInterviews", interviewDetails);
 
   assert.notEqual(replacement.id, first.id);
-  assert.equal((await service.list("recruitmentNotifications")).length, 3);
+  // One per interview created, and HR is also told about the cancellation.
+  assert.deepEqual((await service.list("recruitmentNotifications")).map((item) => item.type).sort(),
+    ["interview_cancelled", "interview_scheduled", "interview_scheduled", "interview_scheduled"]);
 });
 
 test("Firebase recruitment service records private resume metadata", async () => {

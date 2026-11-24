@@ -1,13 +1,16 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CheckCircle, XCircle, AlertCircle, Clock, Mail, User, Briefcase, Calendar } from "lucide-react";
+import { Bell, CheckCircle, XCircle, AlertCircle, Mail, User, Briefcase, Calendar } from "lucide-react";
 import { 
   getRecruitmentRows, 
   markNotificationRead, 
   markAllNotificationsRead,
-  getUnreadNotificationCount 
 } from "../api/recruitmentApi";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
+import PagedList from "./ui/PagedList";
+import { useSessionState } from "../utils/useSessionState";
+import { Loading } from "./ui/Loader";
+import { formatDate } from "../utils/userTime.js";
 
 /**
  * HR Recruitment Notifications Component
@@ -18,29 +21,22 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("all"); // all, unread
+  const [filter, setFilter] = useSessionState("hiring-alerts.filter", "all"); // all, unread, read
   const [markingRead, setMarkingRead] = useState(null);
 
-  const loadNotifications = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getRecruitmentRows("recruitmentNotifications");
+  // Everything here runs after the request answers, so a background refresh never blanks the list.
+  const loadNotifications = () => getRecruitmentRows("recruitmentNotifications")
+    .then((response) => {
       const data = response.data?.data || [];
-      
       // Sort by created date, newest first
-      const sorted = data.sort((a, b) => 
-        new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-      );
-
-      setNotifications(sorted);
-    } catch (err) {
-      console.error("Failed to load notifications:", err);
-      setError(err.response?.data?.message || "Failed to load notifications");
-    } finally {
-      setLoading(false);
-    }
-  };
+      setNotifications([...data].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+      setError(null);
+    })
+    .catch((loadError) => {
+      console.error("Failed to load notifications:", loadError);
+      setError(loadError.response?.data?.message || "Failed to load notifications");
+    })
+    .finally(() => setLoading(false));
 
   useEffect(() => {
     loadNotifications();
@@ -57,7 +53,7 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
       // Immediate local UI update
       setNotifications(prev => prev.map(n => n.id === notificationId ? { ...n, isRead: true, is_read: true } : n));
       await markNotificationRead(notificationId);
-    } catch (err) {
+    } catch {
       toast.error("Failed to mark notification as read");
       await loadNotifications();
     } finally {
@@ -71,7 +67,7 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true, is_read: true })));
       await markAllNotificationsRead();
       toast.success("All notifications marked as read");
-    } catch (err) {
+    } catch {
       toast.error("Failed to mark all notifications as read");
       await loadNotifications();
     }
@@ -84,12 +80,14 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
     }
 
     // Navigate to relevant entity
-    if (notification.candidateId) {
+    if (String(notification.type || "").startsWith("interview_")) {
+      navigate(notification.type === "interview_scheduling_failed" ? "/recruitment/schedule-manage/schedule-interview" : "/recruitment/schedule-manage/all-interviews");
+    } else if (notification.candidateId) {
       navigate(`/recruitment/candidates/${notification.candidateId}`);
     } else if (notification.jobId) {
       navigate(`/recruitment/jobs/${notification.jobId}`);
     } else if (notification.interviewId) {
-      navigate(`/recruitment/all-interviews`);
+      navigate("/recruitment/schedule-manage/all-interviews");
     }
   };
 
@@ -148,7 +146,7 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
     
-    return date.toLocaleDateString();
+    return formatDate(date);
   };
 
   const filteredNotifications = notifications.filter(n => {
@@ -172,8 +170,7 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
     return (
       <div className={`${compact ? "p-4" : "p-6"} bg-white dark:bg-gray-800 rounded-lg shadow`}>
         <div className="flex items-center gap-3">
-          <Clock className="w-5 h-5 text-teal-600 animate-pulse" />
-          <span className="text-gray-600 dark:text-gray-400">Loading notifications...</span>
+          <Loading label="Loading notifications..." />
         </div>
       </div>
     );
@@ -283,7 +280,7 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
           <div className="flex items-center gap-3">
             <Bell className="w-6 h-6 text-teal-600" />
             <div>
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+              <h2 className="sr-only">
                 Hiring Alerts
               </h2>
               <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -350,7 +347,7 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
           </div>
         ) : (
           <div className="divide-y divide-gray-200 dark:divide-gray-700">
-            {filteredNotifications.map((notification) => {
+            <PagedList items={filteredNotifications} noun="alerts" storageKey="hiring-alerts" resetKey={filter} className="">{(shown) => shown.map((notification) => {
               const isUnread = !notification.isRead && !notification.is_read;
 
               return (
@@ -396,7 +393,7 @@ const RecruitmentNotifications = ({ compact = false, maxItems = null }) => {
                   </div>
                 </div>
               );
-            })}
+            })}</PagedList>
           </div>
         )}
       </div>

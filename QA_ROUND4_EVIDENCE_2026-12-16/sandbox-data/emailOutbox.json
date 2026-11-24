@@ -1,0 +1,140 @@
+[
+  {
+    "id": "517a0d2ea16084ff24cb05176b86eec98ca25c318f2d9a97efa37cc0e291bce2",
+    "key": "[removed]",
+    "mailboxId": "main",
+    "to": "pavithanasabarethinam@gmail.com",
+    "subject": "We received your application for Software Developer",
+    "text": "Dear Pavithana Sabarethinam,\n\nThank you for applying for the Software Developer position at KD Associates INC (Buffalo).\n\nWe have successfully received your application. Our recruitment team will review your application and contact you if your profile matches our requirements.\n\nThank you for your interest.\n\nKind regards,\nKD Associates INC (Buffalo) Recruitment Team",
+    "thread": {
+      "threadId": "t_9a353a375db34ce828ed2af5c8540dbb",
+      "inReplyTo": "<qa-1797438298213-1@qa.example.test>",
+      "references": {
+        "0": "<qa-1797438298213-1@qa.example.test>"
+      },
+      "mailboxId": "main",
+      "inReplyToEmailId": "rmldDVgYghf1zzewPVjP",
+      "inReplyToKind": "received"
+    },
+    "messageId": "<b844988e-bff2-472d-8949-484720fdaee6@kdmarketing.org>",
+    "sentEmailId": "JGjWZVoPGeEFwvQc5bVp",
+    "completion": {
+      "collection": "recruitmentApplications",
+      "id": "65PqhXxTSpOhAdByScR9",
+      "field": "acknowledgement",
+      "base": {
+        "eventType": "application_received",
+        "templateKind": "application_acknowledgement",
+        "templateVersion": 1
+      },
+      "state": {
+        "recipient": "pavithanasabarethinam@gmail.com",
+        "subject": "We received your application for Software Developer",
+        "attempts": 1,
+        "lastAttemptAt": "2026-12-16T16:24:59.249Z",
+        "sentBy": "automatic"
+      }
+    },
+    "createdAt": "2026-12-16T16:24:59.277Z",
+    "nextAttemptAt": null,
+    "claimedAt": "2026-12-16T16:34:27.940Z",
+    "attempts": 2,
+    "failureCategory": null,
+    "sentAt": "2026-12-16T16:35:49.677Z",
+    "state": "Sent",
+    "error": null,
+    "updatedAt": "2026-12-16T16:35:49.677Z"
+  },
+  {
+    "id": "72f8887289d2817bacb44464732ae1372317c43d59ea9d7084c63f2fc5648d1e",
+    "key": "[removed]",
+    "mailboxId": "ce628272-52ae-407c-b477-11ffcd86ee03",
+    "to": "pavithanasabarethinam@gmail.com",
+    "subject": "We received your application for HR Executive",
+    "text": "Dear Pavithana Sabarethinam,\n\nThank you for applying for the HR Executive position at KD Associates INC (Buffalo).\n\nWe have successfully received your application. Our recruitment team will review your application and contact you if your profile matches our requirements.\n\nThank you for your interest.\n\nKind regards,\nKD Associates INC (Buffalo) Recruitment Team",
+    "thread": {
+      "threadId": "t_b411185fa4ee7a10fddfb692f2148b8f",
+      "inReplyTo": "<qa-1797438298270-2@qa.example.test>",
+      "references": {
+        "0": "<qa-1797438298270-2@qa.example.test>"
+      },
+      "mailboxId": "ce628272-52ae-407c-b477-11ffcd86ee03",
+      "inReplyToEmailId": "ObdwzmucN4IEo1dYrIh5",
+      "inReplyToKind": "received"
+    },
+    "messageId": "<4cd0635b-6330-4c27-95c8-c226f2ddb981@10xlandscaping.com>",
+    "sentEmailId": "IoXVKQuZQwqbvcgFz1Ri",
+    "completion": {
+      "collection": "recruitmentApplications",
+      "id": "dKtV2hS7SLoggReCYNz4",
+      "field": "acknowledgement",
+      "base": {
+        "eventType": "application_received",
+        "templateKind": "application_acknowledgement",
+        "templateVersion": 1
+      },
+      "state": {
+        "recipient": "pavithanasabarethinam@gmail.com",
+        "subject": "We received your application for HR Executive",
+        "attempts": 1,
+        "lastAttemptAt": "2026-12-16T16:24:59.943Z",
+        "sentBy": "automatic"
+      }
+    },
+    "createdAt": "2026-12-16T16:24:59.979Z",
+    "nextAttemptAt": null,
+    "claimedAt": "2026-12-16T16:34:51.902Z",
+    "attempts": 3,
+    "failureCategory": null,
+    "sentAt": "2026-12-16T16:35:52.692Z",
+    "state": "Sent",
+    "error": null,
+    "updatedAt": "2026-12-16T16:35:52.692Z"
+  },
+  {
+    "id": "7596df898d2378242cd205136a0263f29656b50c4a0b49d8133039dd7655e544",
+    "key": "[removed]",
+    "mailboxId": "04a45004-a112-4688-94ee-a31d5fdaf289",
+    "to": "pavithanasabarethinam@gmail.com",
+    "subject": "We received your application for Customer Service Executive",
+    "text": "Dear Pavithana Sabarethinam,\n\nThank you for applying for the Customer Service Executive position at KD Associates INC (Buffalo).\n\nWe have successfully received your application. Our recruitment team will review your application and contact you if your profile matches our requirements.\n\nThank you for your interest.\n\nKind regards,\nKD Associates INC (Buffalo) Recruitment Team",
+    "thread": {
+      "threadId": "t_702af131ec254c931a63def8346e052f",
+      "inReplyTo": "<qa-1797438298340-3@qa.example.test>",
+      "references": {
+        "0": "<qa-1797438298340-3@qa.example.test>"
+      },
+      "mailboxId": "04a45004-a112-4688-94ee-a31d5fdaf289",
+      "inReplyToEmailId": "Lrg3CVtSq2zi2C2KExfU",
+      "inReplyToKind": "received"
+    },
+    "messageId": "<65515689-6758-48a9-9d4c-addcce90488a@buffalotreeservices.com>",
+    "sentEmailId": "IPx9FwGXw6ePzZsqG4Cj",
+    "completion": {
+      "collection": "recruitmentApplications",
+      "id": "3WhYeV6F08GX34K8AzOn",
+      "field": "acknowledgement",
+      "base": {
+        "eventType": "application_received",
+        "templateKind": "application_acknowledgement",
+        "templateVersion": 1
+      },
+      "state": {
+        "recipient": "pavithanasabarethinam@gmail.com",
+        "subject": "We received your application for Customer Service Executive",
+        "attempts": 1,
+        "lastAttemptAt": "2026-12-16T16:25:00.768Z",
+        "sentBy": "automatic"
+      }
+    },
+    "createdAt": "2026-12-16T16:25:00.808Z",
+    "nextAttemptAt": null,
+    "claimedAt": "2026-12-16T16:35:15.937Z",
+    "attempts": 3,
+    "failureCategory": null,
+    "sentAt": "2026-12-16T16:35:56.269Z",
+    "state": "Sent",
+    "error": null,
+    "updatedAt": "2026-12-16T16:35:56.269Z"
+  }
+]

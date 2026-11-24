@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { NoResultsArt } from "../components/ui/Art";
+import PageHeader from "../components/ui/PageHeader";
 import {
   Building2,
   FileBadge,
@@ -12,13 +14,22 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
 import UserLayout from "../layouts/UserLayout";
+import BackButton from "../components/ui/BackButton";
 import LetterEditor from "../components/LetterEditor";
+import LetterImageLibrary from "../components/LetterImageLibrary";
+import ContractList from "../components/ContractList";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { getRecruitmentRows } from "../api/recruitmentApi";
+import Pagination from "../components/ui/Pagination";
+import { usePagination } from "../utils/usePagination";
+import { useSessionState } from "../utils/useSessionState";
 import { getUser } from "../utils/auth";
 import { getEmployeeOptions, getUsers } from "../api/userApi";
 import { DEFAULT_COMPANY } from "../letters/companyDefaults";
 import {
+  getContracts,
   getLetterSettings,
   removeTemplateSignature,
   saveCompanyDetails,
@@ -26,9 +37,11 @@ import {
   saveTemplateLogo,
   saveTemplateSignature,
 } from "../api/templateApi";
+import { formatDate as formatStamp } from "../utils/userTime.js";
+import LoadError from "../components/ui/LoadError";
+import { Loading } from "../components/ui/Loader";
 
 const MAX_IMAGE_BYTES = 500 * 1024;
-const PAGE_SIZE = 10;
 
 const inputClassName =
   "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
@@ -58,7 +71,7 @@ const companyFields = [
 
 const formatDate = (value) =>
   value
-    ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value))
+    ? formatStamp(value, { month: "short", day: "numeric", year: "numeric" }, "en")
     : "—";
 
 const readImage = (file) =>
@@ -91,7 +104,7 @@ const ImageCard = ({ title, description, image, isBusy, onUpload, onRemove, icon
         {image ? (
           <img src={`data:${image.mime};base64,${image.data}`} alt={title} className="max-h-20 max-w-44 object-contain" />
         ) : (
-          <span className="text-xs text-[#94a3b8]">No image</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">No image</span>
         )}
       </div>
       <input
@@ -140,19 +153,93 @@ function Templates() {
   const [company, setCompany] = useState(DEFAULT_SETTINGS.company);
   const [isSettingsLoading, setIsSettingsLoading] = useState(true);
   const [settingsError, setSettingsError] = useState("");
+  const [settingsFailed, setSettingsFailed] = useState(false);
+  const [settingsAttempt, setSettingsAttempt] = useState(0);
   const [busyImage, setBusyImage] = useState("");
+  const [libraryRevision, setLibraryRevision] = useState(0);
+  // Another default chosen in the image library: the letterhead above shows it too.
+  const reloadImages = () => getLetterSettings().then((response) => {
+    const { logo, signature, stamp } = response.data.data;
+    setSettings((current) => ({ ...current, logo, signature, stamp }));
+  }).catch(() => {});
   const [isSavingCompany, setIsSavingCompany] = useState(false);
   const [isSavingAppearance, setIsSavingAppearance] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [options, setOptions] = useState({ departments: [], roles: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [search, setSearch] = useState("");
-  const [department, setDepartment] = useState("All departments");
-  const [role, setRole] = useState("All roles");
-  const [status, setStatus] = useState("All statuses");
-  const [page, setPage] = useState(1);
+  const [employeesAttempt, setEmployeesAttempt] = useState(0);
+  const [contractsAttempt, setContractsAttempt] = useState(0);
+  const [search, setSearch] = useSessionState("letters.search", "");
+  const [department, setDepartment] = useSessionState("letters.department", "All departments");
+  const [role, setRole] = useSessionState("letters.role", "All roles");
+  const [status, setStatus] = useSessionState("letters.status", "All statuses");
   const [editor, setEditor] = useState(null);
+  const [contracts, setContracts] = useState({ loading: true, rows: [], error: "" });
+  // The candidate page links here with ?candidate=<id> to fill in that person's contract form.
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const candidateId = params.get("candidate") || "";
+
+  useEffect(() => {
+    if (!isHr) return;
+    let active = true;
+    getContracts()
+      .then((response) => {
+        const rows = response.data?.data;
+        if (active) setContracts({ loading: false, rows: Array.isArray(rows) ? rows : [], error: "" });
+      })
+      .catch((error) => { if (active) setContracts({ loading: false, rows: [], error: error.response?.data?.message || "Saved contract forms could not be loaded." }); });
+    return () => { active = false; };
+  }, [isHr, contractsAttempt]);
+
+  useEffect(() => {
+    if (!isHr || !candidateId || contracts.loading) return;
+    let active = true;
+    Promise.all(["recruitmentCandidates", "recruitmentApplications", "recruitmentJobs"].map((table) => getRecruitmentRows(table)))
+      .then(([candidates, applications, jobs]) => {
+        if (!active) return;
+        const candidate = (candidates.data.data || []).find((item) => item.id === candidateId);
+        if (!candidate) {
+          toast.error("That candidate was not found.", { theme: "dark" });
+          return;
+        }
+        const application = (applications.data.data || []).find((item) => item.candidateId === candidateId);
+        const job = (jobs.data.data || []).find((item) => item.id === application?.jobId);
+        setEditor({
+          type: "contract", partyType: "candidate", fromCandidate: true,
+          record: contracts.rows.find((item) => item.partyType === "candidate" && item.partyId === candidateId) || null,
+          employee: { id: candidate.id, name: candidate.name || "", email: candidate.email || "", phone: candidate.phone || "", address: candidate.location || "", jobTitle: job?.title || "", department: job?.department || "" },
+        });
+      })
+      .catch(() => { if (active) toast.error("The candidate could not be loaded.", { theme: "dark" }); });
+    return () => { active = false; };
+    // Opens once per candidate link, after the saved forms are known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHr, candidateId, contracts.loading]);
+
+  // The original contract opens first; a renewal opens only when there is no original.
+  const openContract = (employee) => {
+    const own = contracts.rows.filter((item) => item.partyType === "employee" && item.partyId === employee.id);
+    setEditor({ type: "contract", partyType: "employee", employee, record: own.find((item) => !item.isRenewal) || own[0] || null });
+  };
+  // A saved form carries its own details; the person is only needed for a new one.
+  const editContract = (item) => setEditor({ type: "contract", partyType: item.partyType, record: item, employee: { id: item.partyId, name: item.contract.fullName } });
+  const anotherContract = (item) => setEditor({
+    type: "contract", partyType: item.partyType, record: null,
+    // Another contract for an employee who already has one is a renewal unless HR says otherwise.
+    startAsRenewal: item.partyType === "employee",
+    employee: employees.find((employee) => item.partyType === "employee" && employee.id === item.partyId) ||
+      { id: item.partyId, name: item.contract.fullName, email: item.contract.email, phone: item.contract.phone, address: item.contract.address, jobTitle: item.contract.designation, department: item.contract.department },
+  });
+  const keepContract = (saved) => setContracts((current) => ({ ...current, rows: [saved, ...current.rows.filter((item) => item.id !== saved.id)] }));
+  const closeEditor = () => {
+    setEditor(null);
+    if (editor?.fromCandidate) {
+      if (Number(window.history.state?.idx) > 0) navigate(-1);
+      else setParams({}, { replace: true });
+    }
+  };
 
   // The employee table and the letterhead settings load independently, so one failing
   // request does not block the other.
@@ -162,7 +249,7 @@ function Templates() {
     Promise.all([getUsers(1, "all", 1000), getEmployeeOptions()])
       .then(([usersResponse, optionsResponse]) => {
         if (!active) return;
-        setEmployees(usersResponse.data.data.users);
+        setEmployees(Array.isArray(usersResponse.data?.data?.users) ? usersResponse.data.data.users : []);
         setOptions(optionsResponse.data.data);
       })
       .catch((error) => {
@@ -174,7 +261,7 @@ function Templates() {
     return () => {
       active = false;
     };
-  }, [isHr]);
+  }, [isHr, employeesAttempt]);
 
   useEffect(() => {
     if (!isHr) return;
@@ -189,6 +276,8 @@ function Templates() {
       })
       .catch((error) => {
         if (active) {
+          // A server without letter settings is not a failed load: the default details are used.
+          setSettingsFailed(error.response?.status !== 404);
           setSettingsError(
             error.response?.status === 404
               ? "The server does not support letter settings yet. Deploy the latest backend; letters use the default company details until then."
@@ -202,7 +291,7 @@ function Templates() {
     return () => {
       active = false;
     };
-  }, [isHr]);
+  }, [isHr, settingsAttempt]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -217,9 +306,8 @@ function Templates() {
         (status === "All statuses" || employee.status === status),
     );
   }, [employees, search, department, role, status]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pagination = usePagination(filtered, { resetKey: JSON.stringify([search, department, role, status]), storageKey: "letters" });
+  const pageRows = pagination.pageItems;
 
   const uploadImage = async (kind, file) => {
     setBusyImage(kind);
@@ -230,6 +318,7 @@ function Templates() {
       const hadImage = Boolean(settings[kind]);
       setSettings((current) => ({ ...current, [kind]: response.data.data }));
       toast.success(`${kind === "logo" ? "Logo" : "Signature"} ${hadImage ? "replaced" : "added"}`, { theme: "dark" });
+      setLibraryRevision((value) => value + 1);
     } catch (error) {
       toast.error(error.response?.data?.message || error.message, { theme: "dark" });
     } finally {
@@ -242,6 +331,7 @@ function Templates() {
     try {
       await removeTemplateSignature();
       setSettings((current) => ({ ...current, signature: null }));
+      setLibraryRevision((value) => value + 1);
       toast.success("Signature removed", { theme: "dark" });
     } catch (error) {
       toast.error(error.response?.data?.message || "Unable to remove the signature.", { theme: "dark" });
@@ -302,15 +392,10 @@ function Templates() {
   return (
     <UserLayout>
       <div className="space-y-6">
-        <section className="rounded-3xl bg-linear-to-r from-slate-900 to-teal-700 p-8 text-white shadow-lg">
-          <p className="text-sm font-medium text-teal-200">HR operations</p>
-          <h1 className="mt-2 text-4xl font-bold">Letter Templates</h1>
-          <p className="mt-3 text-slate-200">
-            Create offer and service letters for any employee and download them as PDF.
-          </p>
-        </section>
+        <BackButton />
+        <PageHeader title="Letter Templates" description="Create offer letters, service letters and contract forms, and download them as PDF." />
 
-        {loadError && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadError}</p>}
+        {loadError && <LoadError message={loadError} onRetry={() => { setIsLoading(true); setLoadError(""); setEmployeesAttempt((count) => count + 1); }} />}
 
         <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70">
           <div className="mb-5 flex items-start gap-3">
@@ -323,14 +408,13 @@ function Templates() {
             </div>
           </div>
 
-          {settingsError && (
+          {settingsFailed && <LoadError message={settingsError} onRetry={() => { setIsSettingsLoading(true); setSettingsError(""); setSettingsFailed(false); setSettingsAttempt((count) => count + 1); }} />}
+          {settingsError && !settingsFailed && (
             <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-700">{settingsError}</p>
           )}
           {isSettingsLoading ? (
-            <div className="grid h-40 place-content-center">
-              <Loader2 className="animate-spin text-slate-400" size={24} />
-            </div>
-          ) : (
+            <Loading variant="centre" label="Loading letterhead..." />
+          ) : settingsFailed ? null : (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
               <ImageCard
                 title="Company logo"
@@ -380,7 +464,8 @@ function Templates() {
               </form>
             </div>
           )}
-          {!isSettingsLoading && (
+          {!isSettingsLoading && <div className="mt-5"><LetterImageLibrary revision={libraryRevision} onDefaultChanged={reloadImages} /></div>}
+          {!isSettingsLoading && !settingsFailed && (
             <form onSubmit={saveAppearance} className="mt-5 grid gap-5 rounded-2xl border border-slate-200 p-4 lg:grid-cols-2">
               <div>
                 <div className="flex items-center gap-2">
@@ -495,15 +580,14 @@ function Templates() {
           <div className="border-b border-slate-100 p-5">
             <h2 className="text-lg font-bold text-slate-800">Employees</h2>
             <p className="text-sm text-slate-500">Choose an employee to prepare their offer or service letter.</p>
-            <div className="mt-4 flex flex-col gap-3 lg:flex-row">
-              <div className="relative flex-1">
+            <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:flex-wrap">
+              <div className="relative min-w-56 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                 <input
                   type="search"
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);
-                    setPage(1);
                   }}
                   placeholder="Search by name, email or employee ID"
                   className={`${inputClassName} mt-0 pl-10`}
@@ -513,7 +597,6 @@ function Templates() {
                 value={department}
                 onChange={(event) => {
                   setDepartment(event.target.value);
-                  setPage(1);
                 }}
                 className={`${inputClassName} mt-0 lg:w-52`}
               >
@@ -526,7 +609,6 @@ function Templates() {
                 value={role}
                 onChange={(event) => {
                   setRole(event.target.value);
-                  setPage(1);
                 }}
                 className={`${inputClassName} mt-0 lg:w-44`}
               >
@@ -539,7 +621,6 @@ function Templates() {
                 value={status}
                 onChange={(event) => {
                   setStatus(event.target.value);
-                  setPage(1);
                 }}
                 className={`${inputClassName} mt-0 lg:w-44`}
               >
@@ -566,14 +647,15 @@ function Templates() {
               <tbody className="divide-y divide-slate-100">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center">
-                      <Loader2 className="mx-auto animate-spin text-slate-400" size={22} />
+                    <td colSpan={6} className="px-5 py-10 text-center"><div className="table-state">
+                      <Loading variant="rows" label="Loading employees..." /></div>
                     </td>
                   </tr>
                 ) : pageRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">
-                      No employees match your search.
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500"><div className="table-state">
+                      {!loadError && <NoResultsArt />}
+                      {loadError ? "Employees could not be loaded." : "No employees match your search."}</div>
                     </td>
                   </tr>
                 ) : (
@@ -608,6 +690,14 @@ function Templates() {
                           </button>
                           <button
                             type="button"
+                            onClick={() => openContract(employee)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                          >
+                            <FileSignature size={15} />
+                            Contract
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setEditor({ type: "service", employee })}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:opacity-50"
                           >
@@ -623,43 +713,24 @@ function Templates() {
             </table>
           </div>
 
-          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm text-slate-500">
-            <span>
-              {filtered.length} employee{filtered.length === 1 ? "" : "s"}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={currentPage === 1}
-                onClick={() => setPage(currentPage - 1)}
-                className="rounded-lg px-3 py-1.5 font-medium transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
-              >
-                ← Previous
-              </button>
-              <span className="px-2">
-                {currentPage} / {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={currentPage === totalPages}
-                onClick={() => setPage(currentPage + 1)}
-                className="rounded-lg px-3 py-1.5 font-medium transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
-              >
-                Next →
-              </button>
-            </div>
-          </div>
+          <Pagination pagination={pagination} noun="employees" always className="border-t border-slate-100 !px-5" />
         </section>
+
+        <ContractList contracts={contracts.rows} loading={contracts.loading} error={contracts.error} onRetry={() => { setContracts({ loading: true, rows: [], error: "" }); setContractsAttempt((count) => count + 1); }} onEdit={editContract} onNew={anotherContract} />
       </div>
 
       {editor && (
         <LetterEditor
-          key={`${editor.type}-${editor.employee.id}`}
+          key={`${editor.type}-${editor.employee.id}-${editor.record?.id || "new"}`}
           type={editor.type}
           employee={editor.employee}
+          record={editor.record || null}
+          startAsRenewal={Boolean(editor.startAsRenewal)}
+          partyType={editor.partyType}
           settings={settings}
-          onClose={() => setEditor(null)}
+          onClose={closeEditor}
           onProfileSaved={updateEmployee}
+          onSaved={keepContract}
         />
       )}
     </UserLayout>

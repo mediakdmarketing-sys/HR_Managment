@@ -1,0 +1,39 @@
+type Department @table {
+  name: String!
+  description: String
+  manager: Employee
+}
+
+type Employee @table {
+  firstName: String!
+  lastName: String!
+  email: String!
+  role: String!
+  department: Department!
+  phoneNumber: String
+  hireDate: Date
+  salary: Float
+}
+
+type LeaveRequest @table {
+  employee: Employee!
+  startDate: Date!
+  endDate: Date!
+  status: String!
+  reason: String
+}
+
+type PerformanceReview @table {
+  employee: Employee!
+  reviewer: Employee!
+  rating: Int!
+  reviewDate: Date!
+  feedbackComments: String
+}
+
+type Document @table {
+  employee: Employee!
+  title: String!
+  fileUrl: String!
+  uploadDate: Date
+}

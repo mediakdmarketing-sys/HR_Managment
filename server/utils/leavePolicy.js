@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto";
+// The two kinds of leave that can be requested. The list is fixed by company policy: nobody can add a type,
+// and there are no balances. The three fixed paid holidays are never requested; they apply by themselves.
+export const PERSONAL_LEAVE_TYPE = "Personal Leave";
+export const CULTURAL_LEAVE_TYPE = "Cultural holiday";
 
-export const DEFAULT_LEAVE_POLICIES = [
-  { id: "annual", name: "Annual leave", days: 20, carryForward: 5 },
-  { id: "casual", name: "Casual leave", days: 7, carryForward: 0 },
-  { id: "medical", name: "Medical / sick leave", days: 14, carryForward: 0 },
-  { id: "unpaid", name: "Unpaid leave", days: 0, carryForward: 0 },
+export const LEAVE_TYPES = [
+  { id: "personal", name: PERSONAL_LEAVE_TYPE, paid: false, description: "Every other leave. Always unpaid, and it must be approved before it starts." },
+  { id: "cultural", name: CULTURAL_LEAVE_TYPE, paid: true, description: "Two paid days a year after 3 completed months, with manager approval given before the day." },
 ];
 
 export const normalizeLeavePolicyName = (value) =>
@@ -12,46 +13,4 @@ export const normalizeLeavePolicyName = (value) =>
     ? value.trim().replace(/\s+/g, " ").toLowerCase()
     : "";
 
-export const isDefaultLeavePolicyName = (value) => {
-  const normalizedName = normalizeLeavePolicyName(value);
-  return DEFAULT_LEAVE_POLICIES.some(
-    (policy) => normalizeLeavePolicyName(policy.name) === normalizedName,
-  );
-};
-
-export const validateLeavePolicyName = (value) => {
-  if (typeof value !== "string") {
-    return { error: "Leave type name is required." };
-  }
-  const name = value.trim().replace(/\s+/g, " ");
-  if (!name) return { error: "Leave type name is required." };
-  if (name.length > 80) {
-    return { error: "Leave type name must be 80 characters or fewer." };
-  }
-  return { value: { name, normalizedName: normalizeLeavePolicyName(name) } };
-};
-
-export const customLeavePolicyId = (name) =>
-  `custom_${createHash("sha256")
-    .update(normalizeLeavePolicyName(name))
-    .digest("hex")
-    .slice(0, 24)}`;
-
-export const mergeLeavePolicies = (savedPolicies) => {
-  const persistedById = new Map(
-    savedPolicies.map((policy) => [policy.id, policy]),
-  );
-  const defaultIds = new Set(DEFAULT_LEAVE_POLICIES.map((policy) => policy.id));
-
-  return [
-    ...DEFAULT_LEAVE_POLICIES.map((policy) => ({
-      ...policy,
-      ...(persistedById.get(policy.id) || {}),
-      id: policy.id,
-    })),
-    ...savedPolicies
-      .filter((policy) => !defaultIds.has(policy.id))
-      .map((policy) => ({ ...policy }))
-      .sort((left, right) => left.name.localeCompare(right.name)),
-  ];
-};
+export const isCulturalLeave = (type) => normalizeLeavePolicyName(type) === normalizeLeavePolicyName(CULTURAL_LEAVE_TYPE);

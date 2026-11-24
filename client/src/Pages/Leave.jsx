@@ -1,3 +1,6 @@
+import EmployeeAvatar from "../components/EmployeeAvatar";
+import { NoResultsArt } from "../components/ui/Art";
+import PageHeader from "../components/ui/PageHeader";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -10,10 +13,10 @@ import {
   X,
 } from "lucide-react";
 import UserLayout from "../layouts/UserLayout";
+import BackButton from "../components/ui/BackButton";
 import { getUser } from "../utils/auth";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
 import {
-  createLeavePolicy,
   createLeaveRequest,
   getLeaveAllocationPreview,
   getLeaveEmployees,
@@ -27,12 +30,19 @@ import {
   findLeaveRequestConflicts,
 } from "../utils/leaveConflicts";
 import CsvImportPanel from "../components/CsvImportPanel";
+import LeaveLinksPanel from "../components/LeaveLinksPanel";
+import Pagination from "../components/ui/Pagination";
+import { usePagination } from "../utils/usePagination";
+import { employeesOnLeaveToday } from "../utils/dashboardStats";
+import { useDiscardGuard } from "../components/ui/useDiscardGuard";
+import { Loading } from "../components/ui/Loader";
+import { userDateOf, userToday } from "../utils/userTime.js";
+import LoadError from "../components/ui/LoadError";
 
+// The same two types the server offers: the company policy is fixed, so nothing can be added.
 const initialLeaveTypes = [
-  { id: "annual", name: "Annual leave", days: 20, carryForward: 5 },
-  { id: "casual", name: "Casual leave", days: 7, carryForward: 0 },
-  { id: "medical", name: "Medical / sick leave", days: 14, carryForward: 0 },
-  { id: "unpaid", name: "Unpaid leave", days: 0, carryForward: 0 },
+  { id: "personal", name: "Personal Leave", paid: false, description: "Every other leave. Always unpaid, and it must be approved before it starts." },
+  { id: "cultural", name: "Cultural holiday", paid: true, description: "Two paid days a year after 3 completed months, with manager approval given before the day." },
 ];
 
 const inputClassName =
@@ -109,6 +119,16 @@ const calculateCalendarDays = (startDate, endDate) => {
   return Math.round((end - start) / 86_400_000) + 1;
 };
 
+// Requested days start as the Monday-to-Saturday days: Sunday is not a working day. A request for
+// Sundays only keeps its calendar span, as days must be above zero.
+const defaultRequestedDays = (startDate, endDate) => {
+  const span = calculateCalendarDays(startDate, endDate);
+  if (!span) return "";
+  const start = Date.parse(`${startDate}T00:00:00Z`);
+  const sundays = Array.from({ length: span }, (_, index) => new Date(start + index * 86_400_000).getUTCDay()).filter((day) => day === 0).length;
+  return String(span - sundays || span);
+};
+
 const emptyManualForm = {
   employeeId: "",
   leaveType: "",
@@ -129,6 +149,7 @@ const leaveSourceLabel = (request) => {
   if (request.sourceType === "google_forms") return "Google Forms";
   if (request.sourceType === "csv") return "CSV import";
   if (request.sourceType === "hr_manual") return "HR entry";
+  if (request.sourceType === "employee_portal") return "Employee leave page";
   return "Historical";
 };
 
@@ -147,6 +168,9 @@ const StatCard = ({ label, value, detail, icon: Icon, color }) => (
   </div>
 );
 
+// The user's month (YYYY-MM) a saved moment falls in; "" when there is none.
+const officialMonthOf = (stamp) => (Number.isNaN(Date.parse(stamp || "")) ? "" : userDateOf(stamp).slice(0, 7));
+
 function Leave() {
   const user = getUser();
   const isHr = user?.role?.toLowerCase() === "hr";
@@ -154,17 +178,27 @@ function Leave() {
   const [leaveTypes, setLeaveTypes] = useState(initialLeaveTypes);
   const [requests, setRequests] = useState([]);
   const [loadError, setLoadError] = useState("");
+  const [isRequestsLoading, setIsRequestsLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const retryLoad = () => {
+    setIsRequestsLoading(true);
+    setLoadError("");
+    if (isHr) setIsPolicyLoading(true);
+    setPolicyError("");
+    setAttempt((count) => count + 1);
+  };
   const [isPolicyLoading, setIsPolicyLoading] = useState(isHr);
-  const [isPolicySaving, setIsPolicySaving] = useState(false);
   const [policyError, setPolicyError] = useState("");
-  const [policySuccess, setPolicySuccess] = useState("");
-  const [isTypeOpen, setIsTypeOpen] = useState(false);
-  const [newType, setNewType] = useState("");
-  const [activeTab, setActiveTab] = useState("requests");
+  // Settings links straight to a tab, e.g. /leave?tab=policies.
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    return ["requests", "calendar"].includes(tab) || (["policies", "links"].includes(tab) && isHr) ? tab : "requests";
+  });
   const [decidingId, setDecidingId] = useState(null);
   const [previewingId, setPreviewingId] = useState(null);
   const [approvalPreview, setApprovalPreview] = useState(null);
   const [isAddRequestOpen, setIsAddRequestOpen] = useState(false);
+  const requestGuard = useDiscardGuard(isAddRequestOpen);
   const [employees, setEmployees] = useState([]);
   const [isEmployeeLoading, setIsEmployeeLoading] = useState(false);
   const [employeeLoadError, setEmployeeLoadError] = useState("");
@@ -190,6 +224,9 @@ function Leave() {
       })
       .catch((error) => {
         if (active) setLoadError(error.response?.data?.message || "Unable to load leave requests.");
+      })
+      .finally(() => {
+        if (active) setIsRequestsLoading(false);
       });
     loadRequests();
     window.addEventListener("leave-notification", loadRequests);
@@ -197,7 +234,7 @@ function Leave() {
       active = false;
       window.removeEventListener("leave-notification", loadRequests);
     };
-  }, []);
+  }, [attempt]);
 
   const loadLeaveEmployees = async () => {
     if (isEmployeeLoading) return;
@@ -231,7 +268,6 @@ function Leave() {
         if (!active) return;
         setLeaveTypes(policies);
         setPolicyError("");
-        setPolicySuccess("Leave policies loaded from Firebase.");
       })
       .catch((error) => {
         if (!active) return;
@@ -246,23 +282,21 @@ function Leave() {
     return () => {
       active = false;
     };
-  }, [isHr]);
+  }, [isHr, attempt]);
 
   // Preserve existing backend visibility rules; never assume the API returns every employee.
   const reviewRequests = requests.filter((request) => request.employeeId !== currentEmployeeId);
+  const requestPages = usePagination(reviewRequests, { storageKey: "leave.requests" });
+  const calendarPages = usePagination(requests.filter((request) => request.status === "Pending" || request.status === "Approved"), { storageKey: "leave.calendar" });
   const pendingRequests = reviewRequests.filter((request) => request.status === "Pending");
-  const today = (() => {
-    const date = new Date();
-    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 10);
-  })();
+  // "Today" and "this month" follow the calendar of this user's chosen time zone.
+  const today = userToday();
   const month = today.slice(0, 7);
   const approvedThisMonth = reviewRequests.filter((request) =>
-    request.status === "Approved" && (request.reviewedAt || request.createdAt || "").slice(0, 7) === month
+    request.status === "Approved" && officialMonthOf(request.reviewedAt || request.createdAt) === month
   ).length;
-  const employeesOnLeave = new Set(reviewRequests.filter((request) =>
-    request.status === "Approved" && request.startDate <= today && request.endDate >= today
-  ).map((request) => request.employeeId)).size;
+  // Everyone who is away today, HR's own leave included: the Dashboard shows the same number.
+  const employeesOnLeave = employeesOnLeaveToday(requests, today);
   const activeCalendarRequests = requests.filter(
     (request) => request.status === "Pending" || request.status === "Approved",
   );
@@ -306,7 +340,7 @@ function Leave() {
     try {
       const response = await getLeaveAllocationPreview(request.id);
       const preview = response.data?.data;
-      if (!preview?.requestId || !Array.isArray(preview.balances)) {
+      if (!preview?.requestId || !Array.isArray(preview.dates)) {
         throw new Error("The server returned an invalid leave allocation.");
       }
       setApprovalPreview(preview);
@@ -389,6 +423,22 @@ function Leave() {
     }
   };
 
+  // The check step (QA I-4): the same rules as the import, nothing is saved.
+  const previewLeaveContent = async (content, sourceName) => {
+    const response = await importLeaveCsv({
+      content,
+      sourceType: importMode,
+      sourceName,
+      dateFormat: importDateFormat,
+      dryRun: true,
+    });
+    const result = response.data?.data;
+    if (!result || !Array.isArray(result.rows) || !Number.isInteger(result.ready)) {
+      throw new Error("The server returned an invalid check summary.");
+    }
+    return { ...result, duplicates: result.duplicated };
+  };
+
   const importLeaveContent = async (content, sourceName) => {
     if (importingRef.current) throw new Error("A leave import is already in progress.");
     importingRef.current = true;
@@ -441,44 +491,6 @@ function Leave() {
     }
   };
 
-  const addLeaveType = async (event) => {
-    event.preventDefault();
-    const name = newType.trim().replace(/\s+/g, " ");
-    if (!name || isPolicySaving) return;
-    const normalizedName = name.toLowerCase();
-    if (
-      leaveTypes.some(
-        (type) => type.name.trim().replace(/\s+/g, " ").toLowerCase() === normalizedName,
-      )
-    ) {
-      toast.error("This leave type already exists.", { theme: "dark" });
-      return;
-    }
-
-    setIsPolicySaving(true);
-    setPolicyError("");
-    setPolicySuccess("");
-    try {
-      const response = await createLeavePolicy({ name });
-      const policy = response.data?.data;
-      if (!policy?.id || !policy.name) {
-        throw new Error("The server returned an invalid saved policy.");
-      }
-      setLeaveTypes((current) => [...current, policy]);
-      setNewType("");
-      setIsTypeOpen(false);
-      setPolicySuccess("Leave type saved to Firebase.");
-      toast.success("Leave type saved to Firebase.", { theme: "dark" });
-    } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "Unable to save leave type.";
-      setPolicyError(message);
-      toast.error(message, { theme: "dark" });
-    } finally {
-      setIsPolicySaving(false);
-    }
-  };
-
   const manualDatesCrossYear =
     Boolean(manualForm.startDate && manualForm.endDate) &&
     manualForm.startDate.slice(0, 4) !== manualForm.endDate.slice(0, 4);
@@ -497,23 +509,23 @@ function Leave() {
     (employee) => employee.id === manualForm.employeeId,
   );
 
+  // A count that was not loaded is never shown as 0.
+  const shown = (value) => (isRequestsLoading ? "…" : loadError ? "—" : value);
+
   return (
     <UserLayout>
       <div className="space-y-6">
-        {loadError && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadError}</p>}
-        <section className="rounded-3xl bg-linear-to-r from-slate-900 to-teal-700 p-8 text-white shadow-lg">
-          <p className="text-sm font-medium text-teal-200">HR operations</p>
-          <h1 className="mt-2 text-4xl font-bold">Leave Management</h1>
-          <p className="mt-3 text-slate-200">Review requests, manage leave policies and monitor team availability.</p>
-        </section>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Pending requests" value={pendingRequests.length} detail="Waiting for review" icon={FileText} color="bg-amber-50 text-amber-700" />
-          <StatCard label="Approved this month" value={approvedThisMonth} detail="Requests approved this month" icon={Check} color="bg-emerald-50 text-emerald-700" />
-          <StatCard label="Employees on leave" value={employeesOnLeave} detail="Approved leave active today" icon={Users} color="bg-blue-50 text-blue-700" />
-          <StatCard label="Leave types" value={leaveTypes.length} detail={isPolicyLoading ? "Loading saved policies" : policyError ? "Unable to load saved policies" : "Policy settings in Firebase"} icon={Settings2} color="bg-teal-50 text-teal-700" />
+        <BackButton />
+        {loadError && <LoadError message={loadError} onRetry={retryLoad} />}
+        <PageHeader title="Leave Management" description="Review requests, manage leave policies and monitor team availability." />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <StatCard label="Pending requests" value={shown(pendingRequests.length)} detail="Waiting for review" icon={FileText} color="bg-amber-50 text-amber-700" />
+          <StatCard label="Approved this month" value={shown(approvedThisMonth)} detail="Requests approved this month" icon={Check} color="bg-emerald-50 text-emerald-700" />
+          <StatCard label="Employees on leave" value={shown(employeesOnLeave)} detail="Approved leave active today" icon={Users} color="bg-blue-50 text-blue-700" />
+          <StatCard label="Leave types" value={leaveTypes.length} detail={isPolicyLoading ? "Loading leave policies" : policyError ? "Unable to load leave policies" : "Fixed by company policy"} icon={Settings2} color="bg-teal-50 text-teal-700" />
         </div>
-        <div className="flex gap-2 border-b border-slate-200">
-          {[["requests", "Requests"], ["calendar", "Team calendar"], ...(isHr ? [["policies", "Leave policies"]] : [])].map(([value, label]) => (
+        <div className="flex flex-wrap gap-x-2 border-b border-slate-200">
+          {[["requests", "Requests"], ["calendar", "Team calendar"], ...(isHr ? [["policies", "Leave policies"], ["links", "Leave links"]] : [])].map(([value, label]) => (
             <button key={value} type="button" onClick={() => setActiveTab(value)}
               className={`border-b-2 px-4 py-3 text-sm font-semibold ${activeTab === value ? "border-teal-700 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
               {label}
@@ -571,16 +583,17 @@ function Leave() {
                     <tbody className="divide-y divide-slate-100">
                       {reviewRequests.length === 0 && (
                         <tr>
-                          <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500">
-                            No leave requests to review.
+                          <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500"><div className="table-state">
+                            {isRequestsLoading ? <Loading variant="centre" label="Loading leave requests..." /> : loadError ? "Leave requests could not be loaded." : "No leave requests to review."}</div>
                           </td>
                         </tr>
                       )}
-                      {reviewRequests.map((request) => (
+                      {requestPages.pageItems.map((request) => (
                         <tr key={request.id} className="hover:bg-slate-50">
                           <td className="px-5 py-4">
-                            <p className="font-semibold text-slate-800">
-                              {request.employeeName}
+                            <p className="flex items-center gap-2 font-semibold text-slate-800">
+                              <EmployeeAvatar id={request.employeeId} name={request.employeeName} />
+                              <span>{request.employeeName}</span>
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
                               {request.leaveNumber || "Historical"} ·{" "}
@@ -646,6 +659,7 @@ function Leave() {
                     </tbody>
                   </table>
                 </div>
+                <Pagination pagination={requestPages} noun="requests" className="border-t border-slate-100" />
               </section>
             )}
 
@@ -662,7 +676,11 @@ function Leave() {
                   </div>
                   <CalendarDays className="text-teal-600" size={22} />
                 </div>
-                {calendarConflicts.length === 0 ? (
+                {isRequestsLoading || (loadError && !requests.length) ? (
+                  <p className="mb-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600" role="status">
+                    {isRequestsLoading ? <Loading variant="rows" label="Loading leave requests..." /> : "The calendar could not be loaded."}
+                  </p>
+                ) : calendarConflicts.length === 0 ? (
                   <p className="mb-4 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800" role="status">
                     No scheduling conflicts detected.
                   </p>
@@ -672,7 +690,7 @@ function Leave() {
                   </p>
                 )}
                 <div className="space-y-3">
-                  {activeCalendarRequests.map((request) => {
+                  {calendarPages.pageItems.map((request) => {
                     const requestConflicts = findLeaveRequestConflicts(
                       request,
                       activeCalendarRequests,
@@ -721,9 +739,12 @@ function Leave() {
                       No pending or approved leave requests to display.
                     </p>
                   )}
+                  <Pagination pagination={calendarPages} noun="leave periods" className="!px-0 !pb-0" />
                 </div>
               </section>
             )}
+
+            {activeTab === "links" && isHr && <LeaveLinksPanel />}
 
             {activeTab === "policies" && isHr && (
               <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70">
@@ -733,52 +754,34 @@ function Leave() {
                       Leave policies
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
-                      Configure leave types, accrual and carry-forward rules.
+                      After 3 completed months: five paid holidays a year. All other leave is unpaid.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={isPolicyLoading || isPolicySaving}
-                    onClick={() => {
-                      setPolicyError("");
-                      setPolicySuccess("");
-                      setIsTypeOpen(true);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <Plus size={17} /> Add type
-                  </button>
                 </div>
                 {isPolicyLoading && (
                   <p className="mb-4 rounded-xl bg-blue-50 p-4 text-sm text-blue-700" role="status">
-                    Loading saved leave policies...
+                    <Loading label="Loading saved leave policies..." />
                   </p>
                 )}
                 {policyError && (
-                  <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700" role="alert">
-                    {policyError}
-                  </p>
-                )}
-                {policySuccess && (
-                  <p className="mb-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700" role="status">
-                    {policySuccess}
-                  </p>
+                  <LoadError className="mb-4" message={policyError} onRetry={retryLoad} />
                 )}
                 <div className="grid gap-4 md:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 p-4" data-testid="fixed-holidays">
+                    <p className="font-semibold text-slate-800">Fixed paid holidays</p>
+                    <p className="mt-2 text-sm text-slate-500">1 January, 4 July and 25 December. Paid automatically after 3 completed months; nothing to request.</p>
+                  </div>
                   {leaveTypes.map((type) => (
                     <div
                       key={type.id}
                       className="rounded-xl border border-slate-200 p-4"
+                      data-testid="leave-type"
                     >
                       <p className="font-semibold text-slate-800">
                         {type.name}
                       </p>
-                      <p className="mt-2 text-sm text-slate-500">
-                        {type.days} days accrued annually
-                      </p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Carry forward: {type.carryForward} days
-                      </p>
+                      <p className="mt-2 text-sm font-semibold text-slate-600">{type.paid ? "Paid" : "Unpaid"}</p>
+                      <p className="mt-1 text-sm text-slate-500">{type.description}</p>
                     </div>
                   ))}
                 </div>
@@ -786,48 +789,13 @@ function Leave() {
             )}
 
       </div>
-      {isTypeOpen && isHr && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4">
-          <form
-            onSubmit={addLeaveType}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-slate-800">
-                Add leave type
-              </h2>
-              <button
-                type="button"
-                disabled={isPolicySaving}
-                onClick={() => setIsTypeOpen(false)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-50"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <label className="mt-5 block text-sm font-semibold text-slate-700">
-              Leave type
-              <input
-                required
-                value={newType}
-                onChange={(event) => setNewType(event.target.value)}
-                className={inputClassName}
-                placeholder="Company wellness leave"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={isPolicySaving}
-              className="mt-5 w-full rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60"
-            >
-              {isPolicySaving ? "Saving..." : "Add leave type"}
-            </button>
-          </form>
-        </div>
-      )}
       {isAddRequestOpen && isHr && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
           <form
+            {...requestGuard.panelProps}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add Leave Request"
             onSubmit={addManualLeaveRequest}
             className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
           >
@@ -841,7 +809,7 @@ function Leave() {
               <button
                 type="button"
                 disabled={isRequestSaving}
-                onClick={() => setIsAddRequestOpen(false)}
+                onClick={async () => { if (await requestGuard.mayDiscard()) setIsAddRequestOpen(false); }}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-50"
                 aria-label="Close add leave request"
               >
@@ -850,7 +818,7 @@ function Leave() {
             </div>
             {isEmployeeLoading && (
               <p className="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-700" role="status">
-                Loading active employees...
+                <Loading label="Loading active employees..." />
               </p>
             )}
             {employeeLoadError && (
@@ -890,7 +858,7 @@ function Leave() {
                 className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm"
               >
                 {filteredEmployees.length === 0 ? (
-                  <p className="px-4 py-3 text-sm text-slate-500">No active employee matches.</p>
+                  <p className="px-4 py-3 text-center text-sm text-slate-500"><NoResultsArt size="small" />No active employee matches.</p>
                 ) : filteredEmployees.map((employee) => (
                   <button
                     key={employee.id}
@@ -901,10 +869,13 @@ function Leave() {
                       setManualForm((current) => ({ ...current, employeeId: employee.id }));
                       setEmployeeSearch(`${employee.name} · ${employee.email} · ${employee.id}`);
                     }}
-                    className="block w-full px-4 py-3 text-left hover:bg-teal-50"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-teal-50"
                   >
-                    <span className="block text-sm font-semibold text-slate-800">{employee.name}</span>
-                    <span className="text-xs text-slate-500">{employee.email} · {employee.id}</span>
+                    <EmployeeAvatar id={employee.id} name={employee.name} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-slate-800">{employee.name}</span>
+                      <span className="text-xs text-slate-500">{employee.email} · {employee.id}</span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -948,12 +919,11 @@ function Leave() {
                     const endDate = current.endDate && current.endDate < startDate
                       ? ""
                       : current.endDate;
-                    const duration = calculateCalendarDays(startDate, endDate);
                     return {
                       ...current,
                       startDate,
                       endDate,
-                      days: duration ? String(duration) : "",
+                      days: defaultRequestedDays(startDate, endDate),
                     };
                   })}
                   className={inputClassName}
@@ -971,11 +941,10 @@ function Leave() {
                   value={manualForm.endDate}
                   onChange={(event) => setManualForm((current) => {
                     const endDate = event.target.value;
-                    const duration = calculateCalendarDays(current.startDate, endDate);
                     return {
                       ...current,
                       endDate,
-                      days: duration ? String(duration) : "",
+                      days: defaultRequestedDays(current.startDate, endDate),
                     };
                   })}
                   className={inputClassName}
@@ -1018,7 +987,7 @@ function Leave() {
               {manualDatesCrossYear
                 ? "Requests crossing calendar leave years must be split."
                 : `Calendar span: ${manualDuration ? `${manualDuration} day(s)` : "select valid dates"}.`}
-              {!manualDatesCrossYear && " Requested days defaults to this span and may be lower to match company rules; weekends and public holidays are not recalculated."}
+              {!manualDatesCrossYear && " Requested days starts as the Monday-to-Saturday days in this span (Sundays are not counted) and may be lowered."}
             </p>
             <label className="mt-4 block text-sm font-semibold text-slate-700">
               Reason
@@ -1038,6 +1007,7 @@ function Leave() {
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
+                data-dismiss
                 disabled={isRequestSaving}
                 onClick={() => setIsAddRequestOpen(false)}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
@@ -1067,7 +1037,7 @@ function Leave() {
       )}
       {isImportOpen && isHr && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-          <div className="my-6 max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl sm:p-6">
+          <div role="dialog" aria-modal="true" aria-label="Import leave requests" className="my-6 max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
               <label className="block text-sm font-semibold text-slate-700">
                 Import format
@@ -1107,6 +1077,7 @@ function Leave() {
               sampleRow={importMode === "google_forms"
                 ? { sourceSubmittedAt: "2026-01-15 09:00:00", employeeEmail: "example@example.test", leaveType: "Annual leave", startDate: "2026-02-01", endDate: "2026-02-01", reason: "Example only; replace before import", externalRequestId: "EXAMPLE-REMOVE" }
                 : { employeeId: "", employeeEmail: "example@example.test", leaveType: "Annual leave", startDate: "2026-02-01", endDate: "2026-02-01", days: "1", reason: "Example only; replace before import", externalRequestId: "EXAMPLE-REMOVE", sourceSubmittedAt: "" }}
+              onPreview={previewLeaveContent}
               onImport={importLeaveContent}
             />
           </div>
@@ -1141,7 +1112,7 @@ function Leave() {
                 </p>
               </div>
               <div className="rounded-xl bg-amber-50 p-4">
-                <p className="text-xs text-amber-700">Excess unpaid</p>
+                <p className="text-xs text-amber-700">Unpaid</p>
                 <p className="mt-1 text-lg font-semibold text-amber-800">
                   {approvalPreview.unpaidDays} days
                 </p>
@@ -1149,8 +1120,7 @@ function Leave() {
             </div>
             {approvalPreview.unpaidDays > 0 && (
               <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm font-medium text-amber-800" role="alert">
-                Warning: this request exceeds the available paid leave balance.
-                If approved, {approvalPreview.unpaidDays} day(s) will be unpaid.
+                {approvalPreview.unpaidDays} day(s) are not granted as paid leave. If approved, they will be unpaid; approval cannot change that.
               </p>
             )}
             <section className="mt-5 rounded-xl border border-slate-200 p-4">
@@ -1187,29 +1157,20 @@ function Leave() {
               )}
             </section>
             <div className="mt-5">
-              <h3 className="text-sm font-semibold text-slate-700">
-                Remaining paid balance by leave type
-              </h3>
-              <div className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-                {approvalPreview.balances.map((balance) => (
-                  <div
-                    key={balance.policyId}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <span className="text-slate-600">{balance.leaveType}</span>
-                    <span className="text-right">
-                      <span className="block font-semibold text-slate-800">
-                        {balance.remainingPaidDays} days remaining
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        Allowance {balance.annualAllowanceDays} · Carry{" "}
-                        {balance.carriedForwardDays} · Used{" "}
-                        {balance.approvedPaidDays}
-                      </span>
-                    </span>
-                  </div>
+              <h3 className="text-sm font-semibold text-slate-700">Each leave date</h3>
+              <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto" data-testid="leave-dates">
+                {approvalPreview.dates.map((day) => (
+                  <li key={day.date} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                    <span className="font-semibold text-slate-800">{formatDate(day.date)}{day.fraction < 1 ? ` (${day.fraction} day)` : ""} · {day.paid ? "Paid" : "Unpaid"}</span>
+                    <span className="block text-xs text-slate-500">{day.reason}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              <p className="mt-2 text-xs text-slate-500" data-testid="leave-source">
+                {approvalPreview.terms
+                  ? `Source: ${approvalPreview.terms.document.reference}, in force from ${approvalPreview.terms.effectiveFrom}. Sundays are not counted.`
+                  : "No leave terms from an Offer Letter are recorded. Record them under Salary Terms if the document grants paid leave."}
+              </p>
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button

@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
-import { Download, Eye, Loader2, MessageCircle, Pencil, Plus, Printer, Search, X } from "lucide-react";
-import { toast } from "react-toastify";
+import { useCallback, useEffect, useRef, useState } from "react";
+import PageHeader from "../components/ui/PageHeader";
+import { ChevronLeft, ChevronRight, Download, Users } from "lucide-react";
+import { toast } from "../utils/toast";
 import UserLayout from "../layouts/UserLayout";
+import BackButton from "../components/ui/BackButton";
 import { getLetterhead } from "../api/templateApi";
 import {
   confirmPayrollPayment,
@@ -12,16 +14,27 @@ import {
   sharedPayslipUrl,
 } from "../api/payrollApi";
 import PayrollEntryDialog from "../components/PayrollEntryDialog";
+import ReadinessPanel from "../components/payroll/ReadinessPanel";
+import CalculationDialog from "../components/payroll/CalculationDialog";
+import PayrollDetails from "../components/payroll/PayrollDetails";
+import PayrollRow, { ROW_GRID } from "../components/payroll/PayrollRow";
+import SalaryConfirmationDialog from "../components/payroll/SalaryConfirmationDialog";
+import { EmptyState, FilterChips, SearchBox, SelectBox, StatCard, StatGrid } from "../components/ui/Kit";
+import { PAYMENT_FILTERS, reviewNeeded, rowState } from "../utils/payrollRow";
+import { SYSTEM_PAYROLL_FROM } from "../utils/workRules";
+import { getRole } from "../utils/auth";
 import PasswordConfirmDialog from "../components/PasswordConfirmDialog";
 import { serializeCsv } from "../utils/csvImport";
 import { DEFAULT_COMPANY } from "../letters/companyDefaults";
-import PayslipSheet from "../payslips/PayslipSheet";
-import { PAYSLIP_CSS } from "../payslips/payslipStyles";
-import { buildPayslip, currentPeriod, formatMoney, formatPeriod } from "../payslips/payslipData";
-import { printPayslip } from "../payslips/printPayslip";
-import { payslipMessage, whatsappNumber, whatsappWebUrl } from "../payslips/whatsapp";
+import PayslipPreview from "../payslips/PayslipPreview";
+import { buildPayslip, formatMoney, formatPeriod } from "../payslips/payslipData";
+import { payslipMessage, whatsappWebUrl } from "../payslips/whatsapp";
+import Pagination from "../components/ui/Pagination";
+import { usePagination } from "../utils/usePagination";
+import { useSessionState } from "../utils/useSessionState";
+import { Loading } from "../components/ui/Loader";
+import { userToday } from "../utils/userTime.js";
 
-const PAGE_SIZE = 10;
 const DEFAULT_APPEARANCE = {
   themeColor: "#3b7a2f",
   preset: "classic",
@@ -30,8 +43,13 @@ const DEFAULT_APPEARANCE = {
 };
 const inputClassName =
   "mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
-const actionClassName =
-  "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40";
+const stepButton = "rounded-lg p-2 text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500";
+
+// The month before or after "YYYY-MM".
+const shiftMonth = (value, by) => {
+  const [year, month] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 7);
+};
 
 const blobToBase64 = (blob) =>
   new Promise((resolve, reject) => {
@@ -42,16 +60,20 @@ const blobToBase64 = (blob) =>
   });
 
 function Payslip() {
-  const [period, setPeriod] = useState(currentPeriod);
+  const [period, setPeriod] = useState(() => userToday().slice(0, 7));
   const [employees, setEmployees] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("All departments");
-  const [countryFilter, setCountryFilter] = useState("All countries");
-  const [paymentFilter, setPaymentFilter] = useState("All payment statuses");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [searchTerm, setSearchTerm] = useSessionState("payroll.search", "");
+  const [departmentFilter, setDepartmentFilter] = useSessionState("payroll.department", "All departments");
+  const [countryFilter, setCountryFilter] = useSessionState("payroll.country", "All countries");
+  const [paymentFilter, setPaymentFilter] = useSessionState("payroll.payment", "All payment statuses");
   const [editing, setEditing] = useState(null);
+  const [calculating, setCalculating] = useState(null);
+  const [detailing, setDetailing] = useState(null);
+  // From January 2027 the server calculates; the same cut-over it enforces.
+  const systemMonth = period >= SYSTEM_PAYROLL_FROM;
   const [selectedPayslip, setSelectedPayslip] = useState(null);
   const [sendingId, setSendingId] = useState(null);
   const [paymentTarget, setPaymentTarget] = useState(null);
@@ -88,42 +110,104 @@ function Payslip() {
     };
   }, []);
 
+  // Only the newest read is applied: a slower, older answer never replaces it.
+  const latestRead = useRef(0);
+  // Reads the month again and returns its employees, or null when a newer read overtook this one.
+  const readMonth = useCallback(async () => {
+    const read = ++latestRead.current;
+    const response = await getPayroll(period);
+    if (read !== latestRead.current) return null;
+    const list = Array.isArray(response.data?.data?.employees) ? response.data.data.employees : [];
+    setEmployees(list);
+    setError("");
+    return list;
+  }, [period]);
+
   useEffect(() => {
     let active = true;
-    getPayroll(period)
-      .then((response) => {
-        if (!active) return;
-        setEmployees(response.data.data.employees);
-        setError("");
-      })
+    const latest = latestRead;
+    readMonth()
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || "Unable to load payroll.");
+        if (!active) return;
+        // Another month's figures must never stay on screen under this month.
+        setEmployees([]);
+        setError(requestError.response?.data?.message || "Unable to load payroll.");
       })
       .finally(() => {
         if (active) setIsLoading(false);
       });
     return () => {
       active = false;
+      latest.current += 1;
     };
-  }, [period]);
+  }, [readMonth, reload]);
+
+  // Attendance may have been corrected in another tab or by a colleague: coming back reads it again.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") readMonth().catch(() => {}); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [readMonth]);
+
+  // Anything opened from a row starts from what is saved now, not from what the list showed earlier.
+  const openFresh = async (employee, open) => {
+    let list;
+    try {
+      list = await readMonth();
+    } catch (requestError) {
+      toast.error(requestError.response?.data?.message || "Unable to load the latest payroll figures.", { theme: "dark" });
+      return;
+    }
+    open(list?.find((item) => item.id === employee.id) || employee);
+  };
 
   const changePeriod = (value) => {
     if (!value) return;
     setIsLoading(true);
     setPeriod(value);
-    setCurrentPage(1);
   };
 
+  // A saved calculation changes what may be paid, so the month is read again.
+  const calculationSaved = async () => {
+    toast.success(`Payroll saved for ${calculating.name}.`, { theme: "dark" });
+    setCalculating(null);
+    await readMonth();
+  };
+
+  // Editing figures starts with the password; the server refuses a save without a recent check.
+  const [unlocking, setUnlocking] = useState(null);
+  const [confirming, setConfirming] = useState(null);
+
   const saveEntry = async (entry) => {
-    const response = await savePayrollRecord(editing.id, period, entry);
+    let response;
+    try {
+      response = await savePayrollRecord(editing.id, period, entry);
+    } catch (saveError) {
+      // Attendance or the saved record changed under the editor: reopen it on the latest figures.
+      if (saveError.response?.status === 409) {
+        const fresh = (await readMonth().catch(() => null))?.find((item) => item.id === editing.id);
+        if (fresh && fresh.record?.paymentStatus !== "Paid") {
+          setEditing(fresh);
+          toast.error(`${saveError.response.data?.message || "The figures changed."} The latest figures are shown now.`, { theme: "dark" });
+          return;
+        }
+      }
+      throw saveError;
+    }
     const record = response.data.data;
     setEmployees((current) =>
       current.map((employee) =>
-        employee.id === editing.id ? { ...employee, record, payslipNumber: record.payslipNumber } : employee,
+        employee.id === editing.id ? { ...employee, record, payslipNumber: record.payslipNumber, attendanceChanged: false, paymentHold: "", review: null } : employee,
       ),
     );
     setEditing(null);
     toast.success(`Payroll saved for ${editing.name}.`, { theme: "dark" });
+    // What holds a payment is decided by the server, so the month is read again.
+    readMonth().catch(() => {});
   };
 
   const confirmPayment = async () => {
@@ -154,7 +238,7 @@ function Payslip() {
     setIsPreparingExport(true);
     try {
       const response = await getInternalBankExport(period, exportCountry);
-      const { rows, label, workflow } = response.data.data;
+      const { rows, label, workflow, excluded = [] } = response.data.data;
       const headers = [
         "Export Classification", "Workflow",
         "Employee ID", "Employee", "Employment Country", "Period", "Currency", "Amount",
@@ -184,6 +268,9 @@ function Payslip() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       const needsReview = rows.filter((row) => row.validationErrors.length).length;
       toast.info(`${rows.length} unpaid rows exported; ${needsReview} need review. Internal draft only.`, { theme: "dark" });
+      if (excluded.length) {
+        toast.error(`Not in either export, because no Sri Lanka or India employment country is set: ${excluded.map((item) => item.employeeName || item.employeeId).join(", ")}.`, { theme: "dark" });
+      }
       setShowExportReauth(false);
       setExportCountry("");
     } catch (exportError) {
@@ -208,7 +295,7 @@ function Payslip() {
       const blob = await renderPayslipPdf(payslip, letterhead);
       const response = await sharePayslip(employee.id, period, await blobToBase64(blob));
       const link = sharedPayslipUrl(response.data.data.token);
-      chatWindow.location.href = whatsappWebUrl(employee.phone, payslipMessage(payslip, letterhead.company.name, link));
+      chatWindow.location.href = whatsappWebUrl(employee.phone, payslipMessage(payslip, letterhead.company.name, link, response.data.data.expiresAt));
     } catch (sendError) {
       chatWindow.close();
       toast.error(sendError.response?.data?.message || "Unable to prepare the payslip for WhatsApp.", { theme: "dark" });
@@ -217,22 +304,7 @@ function Payslip() {
     }
   };
 
-  const downloadPayslip = async () => {
-    try {
-      const { renderPayslipPdf } = await import("../payslips/renderPayslipPdf");
-      const blob = await renderPayslipPdf(selectedPayslip, letterhead);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `Payslip-${selectedPayslip.payslipNumber}-${period}.pdf`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (downloadError) {
-      toast.error(downloadError.message || "Unable to download the payslip PDF.", { theme: "dark" });
-    }
-  };
-
-  const filteredEmployees = employees.filter((employee) => {
+  const inFilters = employees.filter((employee) => {
     const search = searchTerm.trim().toLowerCase();
     return (
       (!search ||
@@ -241,316 +313,191 @@ function Payslip() {
         employee.id.toLowerCase().includes(search) ||
         employee.payslipNumber.toLowerCase().includes(search)) &&
       (departmentFilter === "All departments" || employee.department === departmentFilter) &&
-      (countryFilter === "All countries" || (employee.countryCode || employee.countryOfEmployment) === countryFilter) &&
-      (paymentFilter === "All payment statuses" ||
-        (paymentFilter === "Paid" ? employee.record?.paymentStatus === "Paid" : (employee.record?.paymentStatus || "Unpaid") === "Unpaid"))
+      (countryFilter === "All countries" || (employee.countryCode || employee.countryOfEmployment) === countryFilter)
     );
   });
-  const totalPages = Math.max(1, Math.ceil(filteredEmployees.length / PAGE_SIZE));
-  const displayedPage = Math.min(currentPage, totalPages);
-  const visibleEmployees = filteredEmployees.slice((displayedPage - 1) * PAGE_SIZE, displayedPage * PAGE_SIZE);
+  const statusFilter = PAYMENT_FILTERS.find((filter) => filter.id === paymentFilter) || PAYMENT_FILTERS[0];
+  const filteredEmployees = inFilters.filter(statusFilter.matches);
+  const pagination = usePagination(filteredEmployees, { resetKey: JSON.stringify([period, searchTerm, departmentFilter, countryFilter, paymentFilter]), storageKey: "payroll" });
+  const visibleEmployees = pagination.pageItems;
   const departments = [...new Set(employees.map((employee) => employee.department))].sort();
   const countries = [...new Set(employees.map((employee) => employee.countryCode || employee.countryOfEmployment).filter(Boolean))].sort();
   const completed = employees.filter((employee) => employee.record).length;
+  const states = employees.map(rowState);
+  const paidCount = states.filter((state) => state.paid).length;
+  const attentionCount = states.filter((state) => state.needsAttention).length;
+  const reviewCount = employees.filter(reviewNeeded).length;
   const monthTotals = employees.reduce((totals, employee) => {
     if (!employee.record) return totals;
     const currency = employee.record.legacyCurrency || "LKR";
     totals[currency] = (totals[currency] || 0) + (employee.record.total || 0);
     return totals;
   }, {});
+  const filtersActive = Boolean(searchTerm.trim()) || departmentFilter !== "All departments" || countryFilter !== "All countries" || paymentFilter !== "All payment statuses";
+  const clearFilters = () => {
+    setSearchTerm("");
+    setDepartmentFilter("All departments");
+    setCountryFilter("All countries");
+    setPaymentFilter("All payment statuses");
+  };
+  const ready = !isLoading && !error;
 
   return (
     <UserLayout>
       <div className="space-y-6">
-        <div className="rounded-3xl bg-linear-to-r from-slate-900 to-teal-700 p-8 text-white shadow-lg">
-          <h1 className="text-4xl font-bold">Payroll & Payslips</h1>
-          <p className="mt-3 text-slate-200">
-            Enter each employee's monthly attendance, then print or send their payslip.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-6 text-sm">
-            <p>
-              <span className="block text-slate-300">Payslips ready</span>
-              <span className="text-2xl font-bold">
-                {completed} / {employees.length}
-              </span>
-            </p>
-            <p>
-              <span className="block text-slate-300">Total for {formatPeriod(period)}</span>
-              <span className="text-2xl font-bold">
-                {Object.entries(monthTotals).map(([currency, total]) => formatMoney(total, currency)).join(" · ") || "—"}
-              </span>
-            </p>
+        <BackButton />
+        <PageHeader title="Payroll & Payslips" description="Pay is for verified hours worked. Check each month's details, then print or send the payslip.">
+          <div className="flex items-center gap-1 rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70">
+            <button type="button" className={stepButton} onClick={() => changePeriod(shiftMonth(period, -1))} aria-label="Previous month"><ChevronLeft size={18} aria-hidden="true" /></button>
+            <input
+              type="month"
+              value={period}
+              onChange={(event) => changePeriod(event.target.value)}
+              className="w-44 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-teal-300"
+              aria-label="Pay period"
+            />
+            <button type="button" className={stepButton} onClick={() => changePeriod(shiftMonth(period, 1))} aria-label="Next month"><ChevronRight size={18} aria-hidden="true" /></button>
           </div>
-        </div>
+        </PageHeader>
 
-        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-            <label className="text-sm font-semibold text-slate-600 lg:w-48">
-              <span className="sr-only">Pay period</span>
-              <input
-                type="month"
-                value={period}
-                onChange={(event) => changePeriod(event.target.value)}
-                className={`${inputClassName} mt-0`}
-                aria-label="Pay period"
-              />
-            </label>
-            <div className="relative flex-1">
-              <Search
-                size={19}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(event) => {
-                  setSearchTerm(event.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="Search by name, email or ID..."
-                className={`${inputClassName} mt-0 pl-11`}
-              />
+        <StatGrid label={`Payroll summary for ${formatPeriod(period)}`}>
+          <div className="col-span-2 sm:col-span-1 [&>div]:h-full"><StatCard label={`Total for ${formatPeriod(period)}`} value={(ready && Object.entries(monthTotals).map(([currency, total]) => formatMoney(total, currency)).join(" · ")) || "—"} hint="Saved payroll only" tone="teal" /></div>
+          <StatCard label="Payslips ready" value={ready ? `${completed} / ${employees.length}` : "—"} hint="Payroll saved this month" />
+          <StatCard label="Paid" value={ready ? `${paidCount} / ${employees.length}` : "—"} hint="Payment confirmed" tone="green" />
+          <div className="col-span-2 sm:col-span-1 [&>div]:h-full"><StatCard label="Needs attention" value={ready ? attentionCount : "—"} hint="On hold or rate missing" tone={attentionCount ? "red" : "slate"} /></div>
+        </StatGrid>
+
+        {ready && reviewCount > 0 && (
+          <div role="status" data-testid="review-banner" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">
+            <span>{reviewCount === 1 ? "1 saved payroll requires review." : `${reviewCount} saved payrolls require review.`}</span>
+            <button type="button" className="action-btn" onClick={() => setPaymentFilter(statusFilter.id === "Review required" ? "All payment statuses" : "Review required")}>
+              {statusFilter.id === "Review required" ? "Show everyone" : "Show only these"}
+            </button>
+          </div>
+        )}
+
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" aria-label="Employee payroll">
+          <div className="space-y-3 border-b border-slate-100 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Search by name, email or ID..." />
+              <div className="grid w-full grid-cols-2 gap-2 sm:contents [&_select]:w-full">
+              <SelectBox label={<span className="sr-only">Filter by department</span>} value={departmentFilter} onChange={setDepartmentFilter}>
+                <option>All departments</option>
+                {departments.map((department) => <option key={department}>{department}</option>)}
+              </SelectBox>
+              <SelectBox label={<span className="sr-only">Filter by employment country</span>} value={countryFilter} onChange={setCountryFilter}>
+                <option>All countries</option>
+                {countries.map((country) => <option key={country} value={country}>{country}</option>)}
+              </SelectBox>
+              </div>
+              {filtersActive && <button type="button" onClick={clearFilters} className="action-btn">Clear filters</button>}
             </div>
-            <select
-              value={departmentFilter}
-              onChange={(event) => {
-                setDepartmentFilter(event.target.value);
-                setCurrentPage(1);
-              }}
-              className={`${inputClassName} mt-0 lg:w-56`}
-              aria-label="Filter by department"
-            >
-              <option>All departments</option>
-              {departments.map((department) => (
-                <option key={department}>{department}</option>
-              ))}
-            </select>
-            <select
-              value={countryFilter}
-              onChange={(event) => {
-                setCountryFilter(event.target.value);
-                setCurrentPage(1);
-              }}
-              className={`${inputClassName} mt-0 lg:w-48`}
-              aria-label="Filter by employment country"
-            >
-              <option>All countries</option>
-              {countries.map((country) => <option key={country} value={country}>{country}</option>)}
-            </select>
-            <select
-              value={paymentFilter}
-              onChange={(event) => {
-                setPaymentFilter(event.target.value);
-                setCurrentPage(1);
-              }}
-              className={`${inputClassName} mt-0 lg:w-48`}
-              aria-label="Filter by payment status"
-            >
-              <option>All payment statuses</option>
-              <option>Paid</option>
-              <option>Unpaid</option>
-            </select>
+            <FilterChips
+              label="Filter by payment status"
+              value={statusFilter.id}
+              onChange={setPaymentFilter}
+              options={PAYMENT_FILTERS.filter((filter) => !filter.onlyWhenPresent || reviewCount > 0 || statusFilter.id === filter.id).map(({ id, label, matches }) => ({ id, label, count: ready ? inFilters.filter(matches).length : undefined }))}
+            />
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-            <span className="mr-2 text-sm font-semibold text-slate-600">Internal unpaid export:</span>
-            <button type="button" onClick={() => { setExportCountry("LK"); setShowExportReauth(true); }} className={`${actionClassName} border border-amber-300 bg-amber-50 text-amber-900`}>
-              Sri Lanka · BOC C Flex
-            </button>
-            <button type="button" onClick={() => { setExportCountry("IN"); setShowExportReauth(true); }} className={`${actionClassName} border border-amber-300 bg-amber-50 text-amber-900`}>
-              India · Wise
-            </button>
-            <span className="text-xs font-semibold text-red-700">INTERNAL DRAFT — NOT BANK-READY</span>
-          </div>
-          <p className="mt-2 text-xs text-slate-500">Export includes full bank account numbers and requires password reauthentication. It does not initiate transfers, convert currency, or mark payroll Paid.</p>
-          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+
+          {isLoading ? (
+            <Loading variant="centre" label="Loading payroll..." />
+          ) : error ? (
+            <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+              <p className="text-sm font-semibold text-red-700">{error}</p>
+              <button type="button" onClick={() => { setIsLoading(true); setError(""); setReload((value) => value + 1); }} className="action-btn">Try again</button>
+            </div>
+          ) : visibleEmployees.length === 0 ? (
+            <EmptyState icon={Users} title="No employees found." onClear={filtersActive ? clearFilters : undefined}>
+              {filtersActive ? "No employee matches these filters." : `There are no employees to pay for ${formatPeriod(period)}.`}
+            </EmptyState>
+          ) : (
+            <>
+              <div aria-hidden="true" className={`hidden border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${ROW_GRID} border-l-4 border-l-transparent`}>
+                <span>Employee</span><span>Payable hours</span><span>Amount</span><span>Status</span>
+              </div>
+              <ul className="divide-y divide-slate-100">
+                {visibleEmployees.map((employee) => (
+                  <PayrollRow
+                    key={employee.id}
+                    employee={employee}
+                    systemMonth={systemMonth}
+                    isHr={getRole() === "HR"}
+                    sending={sendingId === employee.id}
+                    onDetails={() => openFresh(employee, setDetailing)}
+                    onEdit={() => (systemMonth ? openFresh(employee, setCalculating) : setUnlocking(employee))}
+                    // A review opens on the comparison; the password is asked when it is saved.
+                    onReview={() => openFresh(employee, setEditing)}
+                    onConfirm={() => {
+                      setPaymentTarget(employee);
+                      setPaymentReference("");
+                      setActualPaymentConfirmed(false);
+                    }}
+                    onPayslip={() => openFresh(employee, (fresh) => {
+                      if (fresh.attendanceChanged) toast.error(`${reviewNeeded(fresh)?.reason || "Attendance changed"} after this payroll was saved. Review and save it before viewing the payslip.`, { theme: "dark" });
+                      else if (fresh.record) setSelectedPayslip(buildPayslip(fresh, fresh.record));
+                    })}
+                    onWhatsApp={() => sendOnWhatsApp(employee)}
+                    onConfirmation={() => setConfirming(employee)}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+          <Pagination pagination={pagination} noun="employees" always className="border-t border-slate-100 !px-5" />
         </section>
 
-        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1320px] text-center">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 text-center">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Employee</th>
-                  <th className="px-6 py-4 font-semibold">Department</th>
-                  <th className="px-6 py-4 font-semibold">Company email</th>
-                  <th className="px-6 py-4 font-semibold">F / H days</th>
-                  <th className="px-6 py-4 font-semibold">Lagging hours</th>
-                  <th className="px-6 py-4 font-semibold">Total</th>
-                  <th className="px-6 py-4 font-semibold">Payment status</th>
-                  <th className="px-6 py-4 font-semibold ">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {isLoading && (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-10 text-center text-sm text-slate-500">
-                      Loading payroll...
-                    </td>
-                  </tr>
-                )}
-                {!isLoading && visibleEmployees.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-10 text-center text-sm text-slate-500">
-                      No employees found.
-                    </td>
-                  </tr>
-                )}
-                {!isLoading &&
-                  visibleEmployees.map((employee) => {
-                    const { record } = employee;
-                    const canSend = record && whatsappNumber(employee.phone);
-                    return (
-                      <tr key={employee.id} className="transition hover:bg-slate-50">
-                        <td className="px-6 py-4 text-left">
-                          <p className="font-semibold text-slate-800">{employee.name}</p>
-                          <p className="mt-1 text-xs text-slate-400">{employee.id}</p>
-                          {record?.paymentHistory?.length > 0 && (
-                            <p className="mt-1 text-xs text-slate-500">
-                              Last confirmed: {record.paymentHistory[record.paymentHistory.length - 1].confirmedAt}
-                              {record.paymentHistory[record.paymentHistory.length - 1].reference
-                                ? ` · Ref: ${record.paymentHistory[record.paymentHistory.length - 1].reference}`
-                                : ""}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-slate-600">{employee.department}</td>
-                        <td className="px-6 py-4 text-sm text-slate-600">{employee.email}</td>
-                        <td className="px-6 py-4 text-sm font-semibold text-slate-700">
-                          {record ? `${record.fullDays} / ${record.halfDays}` : "—"}
-                        </td>
-                        <td className="px-6 py-4 text-sm font-semibold text-slate-700">
-                          {record ? `${record.laggingHours}h` : "—"}
-                        </td>
-                        <td className="px-6 py-4 font-semibold text-teal-700">
-                          {record ? (
-                            formatMoney(record.total, record.legacyCurrency || "LKR")
-                          ) : (
-                            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                              Not added
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-                            record?.paymentStatus === "Paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
-                          }`}>{record?.paymentStatus || "Unpaid"}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
-                              disabled={record?.paymentStatus === "Paid"}
-                              title={record?.paymentStatus === "Paid" ? "Paid payroll records cannot be edited." : undefined}
-                              onClick={() => setEditing(employee)}
-                              className={`${actionClassName} bg-teal-50 text-teal-700 hover:bg-teal-100`}
-                            >
-                              {record ? <Pencil size={15} /> : <Plus size={15} />}
-                              {record?.paymentStatus === "Paid" ? "Locked" : record ? "Edit" : "Add"}
-                            </button>
-                            {record && record.paymentStatus !== "Paid" && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPaymentTarget(employee);
-                                  setPaymentReference("");
-                                  setActualPaymentConfirmed(false);
-                                }}
-                                className={`${actionClassName} border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100`}
-                              >
-                                Confirm paid
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={!record}
-                              title={record ? undefined : "Add this month's payroll first"}
-                              onClick={() => setSelectedPayslip(buildPayslip(employee, record))}
-                              className={`${actionClassName} bg-slate-800 text-white hover:bg-teal-700`}
-                            >
-                              <Eye size={15} />
-                              View & print
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!canSend || sendingId === employee.id}
-                              title={
-                                !record
-                                  ? "Add this month's payroll first"
-                                  : !canSend
-                                    ? "Add a phone number to this employee's profile"
-                                    : "Send the payslip on WhatsApp"
-                              }
-                              onClick={() => sendOnWhatsApp(employee)}
-                              className={`${actionClassName} bg-emerald-600 text-white hover:bg-emerald-700`}
-                            >
-                              {sendingId === employee.id ? (
-                                <Loader2 className="animate-spin" size={15} />
-                              ) : (
-                                <MessageCircle size={15} />
-                              )}
-                              WhatsApp
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center justify-between border-t border-slate-100 px-6 py-4 text-sm text-slate-500">
-            <span>
-              Page {displayedPage} of {totalPages} · {filteredEmployees.length} employees
-            </span>
-            <div className="flex gap-2">
-              <button type="button" disabled={displayedPage === 1} onClick={() => setCurrentPage((page) => page - 1)} className="rounded-lg px-3 py-2 font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300">← Previous</button>
-              <button type="button" disabled={displayedPage === totalPages} onClick={() => setCurrentPage((page) => page + 1)} className="rounded-lg px-3 py-2 font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300">Next →</button>
+        {/* Salaries are shown, so the check is offered to HR only; the server enforces it. */}
+        {getRole() === "HR" && <ReadinessPanel period={period} />}
+
+        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Download size={18} aria-hidden="true" />Internal unpaid export</h2>
+              <p className="text-xs font-semibold text-red-700">INTERNAL DRAFT — NOT BANK-READY</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[["LK", "Sri Lanka · BOC C Flex"], ["IN", "India · Wise"]].map(([country, label]) => (
+                <button key={country} type="button" onClick={() => { setExportCountry(country); setShowExportReauth(true); }} className="action-btn">{label}</button>
+              ))}
             </div>
           </div>
+          <p className="mt-2 text-xs text-slate-500">Export includes full bank account numbers and requires password reauthentication. It does not initiate transfers, convert currency, or mark payroll Paid.</p>
         </section>
       </div>
 
+      {unlocking && (
+        <PasswordConfirmDialog
+          description={`Enter your password to edit ${unlocking.name}'s payroll for ${formatPeriod(period)}.`}
+          onConfirmed={() => { const chosen = unlocking; setUnlocking(null); openFresh(chosen, setEditing); }}
+          onClose={() => setUnlocking(null)}
+        />
+      )}
+
       {editing && (
-        <PayrollEntryDialog employee={editing} period={period} onSave={saveEntry} onClose={() => setEditing(null)} />
+        <PayrollEntryDialog key={`${editing.id}|${editing.attendanceSheet?.fingerprint}|${editing.record?.updatedAt}`} employee={editing} period={period} onSave={saveEntry} onClose={() => setEditing(null)} />
+      )}
+
+      {detailing && (
+        <PayrollDetails employee={detailing} period={period} systemMonth={systemMonth} onClose={() => setDetailing(null)} />
+      )}
+
+      {calculating && (
+        <CalculationDialog employee={calculating} period={period} onSaved={calculationSaved} onClose={() => setCalculating(null)} />
+      )}
+
+      {confirming && (
+        <SalaryConfirmationDialog employee={confirming} period={period} onChanged={readMonth} onClose={() => setConfirming(null)} />
       )}
 
       {selectedPayslip && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-          <div className="my-8 w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
-              <p className="font-semibold text-slate-800">Payslip preview</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={downloadPayslip}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Download size={17} /> Download PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!printPayslip(selectedPayslip, letterhead)) {
-                      toast.error("Allow pop-ups for this site to print the payslip.", { theme: "dark" });
-                    }
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
-                >
-                  <Printer size={17} /> Print payslip
-                </button>
-                <button type="button" onClick={() => setSelectedPayslip(null)} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close payslip preview"><X size={20} /></button>
-              </div>
-            </div>
-            <style>{PAYSLIP_CSS}</style>
-            <PayslipSheet payslip={selectedPayslip} letterhead={letterhead} />
-          </div>
-        </div>
+        <PayslipPreview payslip={selectedPayslip} letterhead={letterhead} period={period} onClose={() => setSelectedPayslip(null)} />
       )}
       {paymentTarget && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4">
           <form
             onSubmit={(event) => { event.preventDefault(); confirmPayment(); }}
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+            className="max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="payment-confirm-title"

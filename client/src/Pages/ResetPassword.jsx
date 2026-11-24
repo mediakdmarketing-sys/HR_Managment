@@ -5,7 +5,8 @@ import { confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
 import { firebaseAuth } from "../config/firebase";
 import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
-import { newPasswordError, passwordErrorMessage } from "../utils/passwords";
+import { newPasswordError, passwordErrorMessage, PASSWORD_RULE } from "../utils/passwords";
+import { Loading } from "../components/ui/Loader";
 
 // Opened from the password reset email: /reset-password?mode=resetPassword&oobCode=...
 export default function ResetPassword() {
@@ -79,9 +80,7 @@ export default function ResetPassword() {
   if (!email) {
     return (
       <AuthShell title="Reset password">
-        <p className="mt-6 flex items-center gap-2 text-sm text-slate-500">
-          <Loader2 className="animate-spin" size={16} /> Checking your link...
-        </p>
+        <Loading variant="rows" label="Checking your link..." />
       </AuthShell>
     );
   }
@@ -91,7 +90,7 @@ export default function ResetPassword() {
       <form onSubmit={submit} className="mt-8 space-y-4">
         <PasswordInput label="New password" value={password} onChange={setPassword} autoFocus />
         <PasswordInput label="Confirm new password" value={confirmation} onChange={setConfirmation} />
-        <p className="text-xs text-slate-500">At least 8 characters, with letters and numbers.</p>
+        <p className="text-xs text-slate-500">{PASSWORD_RULE}</p>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button
           type="submit"

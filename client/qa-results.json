@@ -1,0 +1,174 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "-c",
+      "playwright.qa.config.js",
+      "zz-offer"
+    ],
+    "configFile": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\playwright.qa.config.js",
+    "rootDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/test-results-qa",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\test-results-qa",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "snapshotDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:5299",
+          "trace": "off",
+          "screenshot": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "qa-results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "zz-offer.qa.spec.js",
+      "file": "zz-offer.qa.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "reproduce offer letter auto-fill",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 400000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 56477,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "upload \u001b[33m201\u001b[39m employees/EMP001/documents/a3f36473-61ed-48e7-924c-643871233d6e/offer.pdf \u001b[33mfalse\u001b[39m\n"
+                    },
+                    {
+                      "text": "seconds \u001b[33m40.968\u001b[39m\n"
+                    },
+                    {
+                      "text": "From the uploaded Offer Letter\n\nRead on the HRMS server from the files in this employee's Personnel File. Nothing is saved or used by payroll until you check a filled form and save it.\n\nOffer Letter: Offer Letter\n\noffer.pdf · version 1 · uploaded 2026-12-23\n\nOpen document\n\nRead from a scanned picture, which can misread letters and figures. Compare every value with the document.\n\nThis letter appears to be addressed to \"Sabaraththinam Pavithana\". Check it was uploaded to the right person.\n\nDated 2026-11-05 · starts 2026-11-05 · signing date 2026-12-15\n\nSALARY\n\nNovember 2026: LKR 30,000.00 · allowances not stated\nFill salary form for November 2026\nFrom December 2026: LKR 40,000.00 · includes all allowances\nFill salary form for December 2026\n\nPAID LEAVE AND HOLIDAYS\n\nPaid holidays: January 1st, July 4th, December 25th\n\nPaid leave: Cultural holiday, 2 day(s) a year\n\nStarts after: 3 month(s)\n\"Upon successful completion of three (3) months, you will be entitled to five (5) paid holidays per year: January 1st July 4th ,December 25th and Two (2) cultural holidays (with prior manager approval) All other leave will be considered u...\"\n\n\"Cultural holiday\" is paid only for leave requests of a type with exactly this name. Add the type under Leave types, or rename it here.\nPaid leave is stated as after 3 months, but probation is 6 months. Confirm which applies.\nOther terms in the document (for reference, not used by payroll)\nFill paid leave terms\nFill document register\n"
+                    },
+                    {
+                      "text": "{\"errors\":[],\"failed\":[],\"pageErrors\":[]}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T20:18:04.902Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fc1a02e942398f43326b-564943f6927601b54638",
+          "file": "zz-offer.qa.spec.js",
+          "line": 7,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-23T20:17:51.713Z",
+    "duration": 72859.515,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

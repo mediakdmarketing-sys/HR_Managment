@@ -1,0 +1,339 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "-c",
+      "playwright.qa.config.js",
+      "tests-qa/01-auth.qa.spec.js",
+      "-g",
+      "AUTH-021|AUTH-022|AUTH-023"
+    ],
+    "configFile": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\playwright.qa.config.js",
+    "rootDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\pavit\\AppData\\Local\\Temp\\claude\\s\\402836041946\\scratchpad\\qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "snapshotDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:5199",
+          "trace": "off",
+          "screenshot": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-skip-01-auth.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "01-auth.qa.spec.js",
+      "file": "01-auth.qa.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "AUTH-021 | Two-step sign-in: Second-factor (MFA) prompt at sign-in",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"AUTH-021\",\"module\":\"Authentication & Roles\",\"feature\":\"Two-step sign-in\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"Second-factor (MFA) prompt at sign-in\",\"pre\":\"An account with a second factor\",\"steps\":\"1. Sign in with an account that has MFA enrolled\",\"data\":\"-\",\"expected\":\"A code prompt appears and a wrong code is refused\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "The Authentication emulator cannot enrol a real second factor; the automated suite tests the prompt with a mocked API (tests/twoStepSignIn.spec.js)."
+                },
+                {
+                  "type": "skip",
+                  "description": "The Authentication emulator cannot enrol a real second factor; the automated suite tests the prompt with a mocked API (tests/twoStepSignIn.spec.js).",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 3,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:34.395Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"AUTH-021\",\"module\":\"Authentication & Roles\",\"feature\":\"Two-step sign-in\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"Second-factor (MFA) prompt at sign-in\",\"pre\":\"An account with a second factor\",\"steps\":\"1. Sign in with an account that has MFA enrolled\",\"data\":\"-\",\"expected\":\"A code prompt appears and a wrong code is refused\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "The Authentication emulator cannot enrol a real second factor; the automated suite tests the prompt with a mocked API (tests/twoStepSignIn.spec.js)."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "The Authentication emulator cannot enrol a real second factor; the automated suite tests the prompt with a mocked API (tests/twoStepSignIn.spec.js).",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "e941d6721ca8cee6920a-81d9ead107eccfb56c9a",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "AUTH-022 | Password reset email: A password-reset email is delivered and the link works",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"AUTH-022\",\"module\":\"Authentication & Roles\",\"feature\":\"Password reset email\",\"role\":\"Signed out\",\"severity\":\"High\",\"scenario\":\"A password-reset email is delivered and the link works\",\"pre\":\"Real email sending\",\"steps\":\"1. Request a reset\\n2. Open the email link\",\"data\":\"-\",\"expected\":\"Email arrives; password changes\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Real email must not be sent in this audit; the reset flow is covered by server/test/emulator/passwordReset.emu.test.js without sending."
+                },
+                {
+                  "type": "skip",
+                  "description": "Real email must not be sent in this audit; the reset flow is covered by server/test/emulator/passwordReset.emu.test.js without sending.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 2,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:34.485Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"AUTH-022\",\"module\":\"Authentication & Roles\",\"feature\":\"Password reset email\",\"role\":\"Signed out\",\"severity\":\"High\",\"scenario\":\"A password-reset email is delivered and the link works\",\"pre\":\"Real email sending\",\"steps\":\"1. Request a reset\\n2. Open the email link\",\"data\":\"-\",\"expected\":\"Email arrives; password changes\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Real email must not be sent in this audit; the reset flow is covered by server/test/emulator/passwordReset.emu.test.js without sending."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Real email must not be sent in this audit; the reset flow is covered by server/test/emulator/passwordReset.emu.test.js without sending.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "e941d6721ca8cee6920a-4bbc68df87af5490969b",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "AUTH-023 | Session expiry: The session ends after the maximum session length",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"AUTH-023\",\"module\":\"Authentication & Roles\",\"feature\":\"Session expiry\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"The session ends after the maximum session length\",\"pre\":\"Signed in\",\"steps\":\"1. Wait for the session limit\",\"data\":\"-\",\"expected\":\"Signed out with a notice\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Needs a long wait; the session limit is checked by tests-emulator/session.emulator.spec.js and server/test/emulator/session.emu.test.js."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs a long wait; the session limit is checked by tests-emulator/session.emulator.spec.js and server/test/emulator/session.emu.test.js.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:34.508Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"AUTH-023\",\"module\":\"Authentication & Roles\",\"feature\":\"Session expiry\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"The session ends after the maximum session length\",\"pre\":\"Signed in\",\"steps\":\"1. Wait for the session limit\",\"data\":\"-\",\"expected\":\"Signed out with a notice\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Needs a long wait; the session limit is checked by tests-emulator/session.emulator.spec.js and server/test/emulator/session.emu.test.js."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs a long wait; the session limit is checked by tests-emulator/session.emulator.spec.js and server/test/emulator/session.emu.test.js.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "e941d6721ca8cee6920a-00adf276cc8c901cdd62",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-22T20:28:32.963Z",
+    "duration": 1601.643,
+    "expected": 0,
+    "skipped": 3,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

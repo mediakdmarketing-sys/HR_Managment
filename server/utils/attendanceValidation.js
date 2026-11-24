@@ -1,3 +1,6 @@
+import { ATTENDANCE_STATUSES, canonicalStatus, durationMinutes } from "./attendanceCalculation.js";
+
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HOURS_PATTERN = /^\d{1,2}(?:\.\d+)?$/;
@@ -34,7 +37,8 @@ const parseHours = (value, label) => {
   return { value: hours };
 };
 
-export const validateAttendanceRecord = (record) => {
+// `requireClocks`: for values HR types (manual entry and edits), a worked day needs both times.
+export const validateAttendanceRecord = (record, { requireClocks = false } = {}) => {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     return { error: "The row is not a valid attendance record." };
   }
@@ -44,7 +48,7 @@ export const validateAttendanceRecord = (record) => {
     return validateMonthlyAttendanceSummary(record);
   }
   if (record.recordType === "dailyDetailed") {
-    return validateDetailedDailyAttendance(record);
+    return validateDetailedDailyAttendance(record, requireClocks);
   }
 
   const employeeId =
@@ -107,23 +111,20 @@ const validateIdentity = (record) => {
   return { employeeId, email };
 };
 
-const validateDetailedDailyAttendance = (record) => {
+const validateDetailedDailyAttendance = (record, requireClocks) => {
   const identity = validateIdentity(record);
   if (identity.error) return identity;
   if (!isValidAttendanceDate(record.date)) {
     return { error: "Date must be a valid YYYY-MM-DD date." };
   }
-  const attendanceStatus = String(record.attendanceStatus || "").trim();
+  const attendanceStatus = canonicalStatus(record.attendanceStatus);
+  if (!attendanceStatus) return { error: `Status must be one of: ${ATTENDANCE_STATUSES.join(", ")}.` };
   const leave = String(record.leave || "").trim();
-  if (!attendanceStatus && !leave) {
-    return { error: "Status or leave value is required." };
-  }
-  if (attendanceStatus.length > 80 || leave.length > 120) {
-    return { error: "Status or leave value is too long." };
-  }
+  if (leave.length > 120) return { error: "Leave value is too long." };
   const day = String(record.day || "").trim();
-  if (day && !/^(mon|tue|wed|thu|fri|sat|sun)(?:day)?$/i.test(day)) {
-    return { error: "Day must be a weekday name." };
+  const weekday = WEEKDAYS[new Date(`${record.date}T00:00:00Z`).getUTCDay()];
+  if (![weekday, weekday.slice(0, 3)].includes(day.toLowerCase())) {
+    return { error: `Day must match the date: ${record.date} is a ${weekday[0].toUpperCase()}${weekday.slice(1)}.` };
   }
   for (const [field, label] of [["clockIn", "Clock In"], ["clockOut", "Clock Out"]]) {
     const value = String(record[field] || "").trim();
@@ -134,18 +135,24 @@ const validateDetailedDailyAttendance = (record) => {
   for (const [field, label] of [
     ["hoursSource", "Hours"],
     ["breakSource", "Break"],
-    ["productiveSource", "Productive"],
+    ["productiveSource", "Productivity"],
   ]) {
     const value = String(record[field] || "").trim();
-    if (value && (value.length > 40 || !SOURCE_TIME_PATTERN.test(value))) {
+    if (value && (value.length > 40 || !SOURCE_TIME_PATTERN.test(value) || durationMinutes(value) > 24 * 60)) {
       return { error: `${label} must use a numeric source value, H:MM, or an explicit duration such as 8h 30m.` };
     }
   }
+  if (requireClocks && ["Present", "Half day"].includes(attendanceStatus) && !(String(record.clockIn || "").trim() && String(record.clockOut || "").trim())) {
+    return { error: `Clock In and Clock Out are required for ${attendanceStatus}. If the person did not clock out, set Status to No clock out.` };
+  }
   const department = String(record.department || "").trim();
   if (department.length > 120) return { error: "Department must be 120 characters or fewer." };
+  // The date exactly as the file wrote it, when it was a short day-month-year date.
+  const dateSource = String(record.dateSource || "").trim();
   return {
     value: {
       recordType: "dailyDetailed",
+      ...(/^\d{2}-\d{2}-\d{2}$/.test(dateSource) ? { dateSource } : {}),
       ...identity,
       name: String(record.name || "").trim().slice(0, 100),
       department,
@@ -165,18 +172,26 @@ const validateDetailedDailyAttendance = (record) => {
 const validateMonthlyAttendanceSummary = (record) => {
   const identity = validateIdentity(record);
   if (identity.error) return identity;
+  
+  // Validate month format
   if (typeof record.month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(record.month)) {
     return { error: "Month must use YYYY-MM format." };
   }
+  
+  // Validate department
   const department = String(record.department || "").trim();
-  if (department.length > 120) return { error: "Department must be 120 characters or fewer." };
+  if (!department) {
+    return { error: "Department is required." };
+  }
+  if (department.length > 120) {
+    return { error: "Department must be 120 characters or fewer." };
+  }
+  
+  // Validate integer fields (whole numbers only)
   const integerFields = [
     ["daysPresent", "Days Present"],
-    ["flaggedDays", "Flagged Days"],
     ["fullDays", "Full Days"],
     ["halfDays", "Half Days"],
-    ["otherDays", "Other Days"],
-    ["daysWithoutRate", "Days Without Rate"],
   ];
   const counts = {};
   for (const [field, label] of integerFields) {
@@ -186,40 +201,24 @@ const validateMonthlyAttendanceSummary = (record) => {
     }
     counts[field] = Number(value);
   }
+  
+  // Validate numeric fields (decimals allowed)
   const numericSource = (field, label) => {
     const value = String(record[field] ?? "").trim();
     if (!/^\d+(?:\.\d+)?$/.test(value)) {
-      return { error: `${label} must be an unsigned numeric source value.` };
+      return { error: `${label} must be a non-negative numeric value.` };
     }
     return { value };
   };
-  const durationSource = (field, label) => {
-    const value = String(record[field] ?? "").trim();
-    if (!/^(?:\d+h(?:\s*\d+m)?|\d+m|\d+s)$/i.test(value)) {
-      return { error: `${label} must use a duration format such as 8h 30m or 0s.` };
-    }
-    return { value };
-  };
+  
+  // Validate Total Hours (required, decimals allowed)
   const totalHoursSource = numericSource("totalHoursSource", "Total Hours");
   if (totalHoursSource.error) return totalHoursSource;
+  
+  // Validate Other Hours (required, decimals allowed)
   const otherHoursSource = numericSource("otherHoursSource", "Other Hours");
   if (otherHoursSource.error) return otherHoursSource;
-  const basePayUsd = numericSource("basePayUsd", "Base Pay (USD)");
-  if (basePayUsd.error) return basePayUsd;
-  const bonusUsd = numericSource("bonusUsd", "Bonus (USD)");
-  if (bonusUsd.error) return bonusUsd;
-  const netPayUsd = numericSource("netPayUsd", "Net Pay (USD)");
-  if (netPayUsd.error) return netPayUsd;
-  const worked = durationSource("worked", "Worked");
-  if (worked.error) return worked;
-  const breakSource = durationSource("breakSource", "Break");
-  if (breakSource.error) return breakSource;
-  const idle = durationSource("idle", "Idle");
-  if (idle.error) return idle;
-  const syncedText = String(record.synced || "").trim().toLowerCase();
-  if (!["true", "false"].includes(syncedText)) {
-    return { error: "Synced must be true or false." };
-  }
+  
   return {
     value: {
       recordType: "monthlySummary",
@@ -229,14 +228,7 @@ const validateMonthlyAttendanceSummary = (record) => {
       month: record.month,
       ...counts,
       totalHoursSource: totalHoursSource.value,
-      worked: worked.value,
-      breakSource: breakSource.value,
-      idle: idle.value,
       otherHoursSource: otherHoursSource.value,
-      basePayUsd: basePayUsd.value,
-      bonusUsd: bonusUsd.value,
-      netPayUsd: netPayUsd.value,
-      synced: syncedText === "true",
     },
   };
 };

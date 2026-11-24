@@ -49,7 +49,17 @@ export const createRecruitmentNotification = async ({
  */
 export const notifyNewCVReceived = async ({ candidate, job, application }) => {
   const jobTitle = job?.title || "review";
-  const message = `New CV received from ${candidate.name} for ${jobTitle}`;
+  // FIX: Never display null or undefined candidate names
+  const candidateName = candidate.name || "Unnamed candidate";
+  const message = `New CV received from ${candidateName} for ${jobTitle}`;
+
+  // One notice per application: the same message handled twice (a re-run poll, a retry) must not
+  // tell HR twice (QA B-10).
+  if (application?.id) {
+    const existing = await recruitmentFirestore.list("recruitmentNotifications", { applicationId: application.id }).catch(() => []);
+    const earlier = existing.find((item) => item.type === "new_cv");
+    if (earlier) return earlier;
+  }
 
   return createRecruitmentNotification({
     type: "new_cv",
@@ -66,7 +76,9 @@ export const notifyNewCVReceived = async ({ candidate, job, application }) => {
  * Create "AI Analysis Complete" notification
  */
 export const notifyAIAnalysisComplete = async ({ candidate, aiResult }) => {
-  const message = `AI analysis completed for ${candidate.name}`;
+  // FIX: Never display null or undefined candidate names
+  const candidateName = candidate.name || "Unnamed candidate";
+  const message = `AI analysis completed for ${candidateName}`;
 
   return createRecruitmentNotification({
     type: "ai_complete",
@@ -82,7 +94,9 @@ export const notifyAIAnalysisComplete = async ({ candidate, aiResult }) => {
  * Create "AI Analysis Failed" notification
  */
 export const notifyAIAnalysisFailed = async ({ candidate, error }) => {
-  const message = `AI analysis failed for ${candidate.name}: ${error}`;
+  // FIX: Never display null or undefined candidate names
+  const candidateName = candidate.name || "Unnamed candidate";
+  const message = `AI analysis failed for ${candidateName}: ${error}`;
 
   return createRecruitmentNotification({
     type: "ai_failed",
@@ -97,7 +111,9 @@ export const notifyAIAnalysisFailed = async ({ candidate, error }) => {
  * Create "Manual Review Required" notification
  */
 export const notifyManualReviewRequired = async ({ candidate, application, reason }) => {
-  const message = `Manual review required for ${candidate.name}: ${reason}`;
+  // FIX: Never display null or undefined candidate names
+  const candidateName = candidate.name || "Unnamed candidate";
+  const message = `Manual review required for ${candidateName}: ${reason}`;
 
   return createRecruitmentNotification({
     type: "manual_review",

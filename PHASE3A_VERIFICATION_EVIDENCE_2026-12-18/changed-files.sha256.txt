@@ -1,0 +1,9 @@
+31e5e8da985898ca016fed21127b4188b7c0bb82176ee521a9ab65910248dd7a *REPORT.md
+5e761b8162f819ea895136d90c053d534013e46004c4abb5529232e31460d64f *verification.patch
+c4eae31410821eab9d5329dc8fd9f26c8509f34ad07a53d86d2d4fac8f910a3a *../server/services/salaryTermService.js
+5de068f140d781d0c9d199c05b05a430841ac30e6c17721e719ffa809431f845 *../client/src/components/payroll/ReadinessPanel.jsx
+a087df39d3b333dc5f8a1e3189defbfddf2572659e88370c1463bc20027f7fa9 *../server/test/salaryDocumentConflict.test.js
+147b96a1b1f8b7570f41dfde9cb75b36eeb1a049ec823f05e0b32642bbb2ab05 *../client/tests/payrollReadiness.spec.js
+cbb1a425f1ffef0c26aa69acbef159fdadd8c82a27c4cdb4ecb0a6545ca183a9 *../client/tests/uiPhase.spec.js
+0404c4244933cd43873bb6b77143d70c50026eb4eca31ffb51fa35eb5963656e *../client/tests/uiRefresh.spec.js
+f20051c40360aac7c57efaef57ace709736b79f74e30d1b66b82b741e766f650 *../client/tests/acknowledgementQuestions.spec.js

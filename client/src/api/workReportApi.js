@@ -11,6 +11,7 @@ export const getWorkReports = (params = {}) => {
   if (params.employeeId) qs.set("employeeId", params.employeeId);
   if (params.month) qs.set("month", params.month);
   if (params.year) qs.set("year", params.year);
+  if (params.status) qs.set("status", params.status);
   return axios.get(`${API}?${qs.toString()}`);
 };
 
@@ -25,3 +26,10 @@ export const submitWorkReport = (id) => axios.patch(`${API}/${id}/submit`);
 export const reviewWorkReport = (id, data) => axios.patch(`${API}/${id}/review`, data);
 
 export const deleteWorkReport = (id) => axios.delete(`${API}/${id}`);
+
+export const downloadWorkReport = (id, version) => axios.get(`${API}/${encodeURIComponent(id)}/file`, { responseType: "blob", params: version === undefined ? {} : { version } });
+
+// Private upload links (the employee's side is in reportUploadApi.js).
+export const getUploadLinks = (employeeId) => axios.get(`${API}/upload-links`, { params: { employeeId } });
+export const createUploadLink = (data) => axios.post(`${API}/upload-links`, data);
+export const revokeUploadLink = (id) => axios.delete(`${API}/upload-links/${encodeURIComponent(id)}`);

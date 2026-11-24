@@ -1,0 +1,199 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "-c",
+      "playwright.qa.config.js",
+      "tests-qa/02-api-roles.qa.spec.js",
+      "-g",
+      "API-021"
+    ],
+    "configFile": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\playwright.qa.config.js",
+    "rootDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\pavit\\AppData\\Local\\Temp\\claude\\s\\402836041946\\scratchpad\\qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "snapshotDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:5199",
+          "trace": "off",
+          "screenshot": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-skip-02-api-roles.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "02-api-roles.qa.spec.js",
+      "file": "02-api-roles.qa.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "API-021 | Finance role: Finance can use the payroll module (route lists Finance)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"API-021\",\"module\":\"Security & Permissions\",\"feature\":\"Finance role\",\"role\":\"Finance\",\"severity\":\"Medium\",\"scenario\":\"Finance can use the payroll module (route lists Finance)\",\"pre\":\"A Finance account\",\"steps\":\"1. Try the payroll month as Finance\",\"data\":\"-\",\"expected\":\"Per the payroll route's authorization list, Finance would be allowed\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Finance cannot sign in or authenticate at all (see API-006: 403), so the Finance branch in payroll.route.js is unreachable. Recorded as a finding; no product decision to test."
+                },
+                {
+                  "type": "skip",
+                  "description": "Finance cannot sign in or authenticate at all (see API-006: 403), so the Finance branch in payroll.route.js is unreachable. Recorded as a finding; no product decision to test.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 4,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:37.254Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"API-021\",\"module\":\"Security & Permissions\",\"feature\":\"Finance role\",\"role\":\"Finance\",\"severity\":\"Medium\",\"scenario\":\"Finance can use the payroll module (route lists Finance)\",\"pre\":\"A Finance account\",\"steps\":\"1. Try the payroll month as Finance\",\"data\":\"-\",\"expected\":\"Per the payroll route's authorization list, Finance would be allowed\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Finance cannot sign in or authenticate at all (see API-006: 403), so the Finance branch in payroll.route.js is unreachable. Recorded as a finding; no product decision to test."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Finance cannot sign in or authenticate at all (see API-006: 403), so the Finance branch in payroll.route.js is unreachable. Recorded as a finding; no product decision to test.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "0d3d2b896a135c79260b-cada2a5c88c41039df7e",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-22T20:28:35.919Z",
+    "duration": 1474.9399999999998,
+    "expected": 0,
+    "skipped": 1,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { KeyRound, Loader2, X } from "lucide-react";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { firebaseAuth } from "../config/firebase";
 import PasswordInput from "./PasswordInput";
-import { newPasswordError, passwordErrorMessage } from "../utils/passwords";
+import { newPasswordError, passwordErrorMessage, PASSWORD_RULE } from "../utils/passwords";
+import { isSecondFactorRequired, mfaErrorMessage, resolveSecondFactor } from "../utils/mfa";
 
 // Firebase requires a recent sign-in to change a password, so the current password is
 // checked first; the user stays signed in afterwards.
@@ -14,6 +15,9 @@ function ChangePasswordDialog({ onClose }) {
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  // Set when the current password was accepted and the authenticator code is still wanted.
+  const [secondStep, setSecondStep] = useState(null);
+  const [code, setCode] = useState("");
 
   const submit = async (event) => {
     event.preventDefault();
@@ -35,12 +39,21 @@ function ChangePasswordDialog({ onClose }) {
         setIsSaving(false);
         return;
       }
-      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+      if (secondStep) await resolveSecondFactor(secondStep, code.trim());
+      else await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
       await updatePassword(user, password);
+      // A new password ends every earlier session. Sign this one in again so it keeps working.
+      try {
+        await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+        localStorage.setItem("token", await user.getIdToken(true));
+      } catch {
+        // The password is already changed; the next request will ask for a new sign-in.
+      }
       toast.success("Your password has been changed.", { theme: "dark" });
       onClose();
     } catch (saveError) {
-      setError(passwordErrorMessage(saveError));
+      if (isSecondFactorRequired(saveError)) setSecondStep(saveError);
+      else setError(secondStep && saveError.code?.includes("verification") ? mfaErrorMessage(saveError) : passwordErrorMessage(saveError));
       setIsSaving(false);
     }
   };
@@ -77,7 +90,7 @@ function ChangePasswordDialog({ onClose }) {
         <h2 id="change-password-title" className="mt-4 text-lg font-bold text-slate-800">
           Change password
         </h2>
-        <p className="mt-1 text-sm text-slate-500">At least 8 characters, with letters and numbers.</p>
+        <p className="mt-1 text-sm text-slate-500">{PASSWORD_RULE}</p>
         <div className="mt-5 space-y-4">
           <PasswordInput
             label="Current password"
@@ -88,6 +101,13 @@ function ChangePasswordDialog({ onClose }) {
           />
           <PasswordInput label="New password" value={password} onChange={setPassword} />
           <PasswordInput label="Confirm new password" value={confirmation} onChange={setConfirmation} />
+          {secondStep && (
+            <label className="block text-sm font-semibold text-slate-700">
+              6-digit code from your authenticator app
+              <input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(event) => setCode(event.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal text-slate-700 outline-none focus:border-teal-500" />
+            </label>
+          )}
         </div>
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
         <div className="mt-6 flex justify-end gap-2">

@@ -1,9 +1,11 @@
-export const MIN_PASSWORD_LENGTH = 8;
+// Kept in step with the Firebase password policy (server/scripts/configureAuthSecurity.mjs).
+export const MIN_PASSWORD_LENGTH = 10;
+export const PASSWORD_RULE = `At least ${MIN_PASSWORD_LENGTH} characters, with a lower-case letter and a number.`;
 
 // Returns an error message, or "" when the new password is acceptable.
 export const newPasswordError = (password, confirmation) => {
   if (password.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return "Use both letters and numbers.";
+  if (!/[a-z]/.test(password) || !/\d/.test(password)) return "Use a lower-case letter and a number.";
   if (password !== confirmation) return "The passwords do not match.";
   return "";
 };

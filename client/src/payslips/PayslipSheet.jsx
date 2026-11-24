@@ -1,13 +1,8 @@
-import { formatMoney } from "./payslipData";
+import { employeeFields, formatMoney, payslipColumns } from "./payslipData";
 
-const Field = ({ label, value }) => (
-  <div className="ps-field">
-    <span className="ps-field-label">{label}</span>
-    <span className="ps-field-value">{value || "—"}</span>
-  </div>
-);
+const contactOf = (company) => [company.phone && `Phone: ${company.phone}`, company.email && `Email: ${company.email}`].filter(Boolean).join(" | ");
 
-// The payslip document: company letterhead, employee details and the earnings table.
+// The payslip document: letterhead, employee details, earnings, any deductions and the net pay.
 const PayslipSheet = ({ payslip, letterhead }) => {
   const { company, logo } = letterhead;
   const appearance = letterhead.appearance || {};
@@ -15,7 +10,32 @@ const PayslipSheet = ({ payslip, letterhead }) => {
   const preset = appearance.preset || "classic";
   const headerStyle = appearance.headerStyle || "rule";
   const footerStyle = appearance.footerStyle || "rule";
-  const breakdown = payslip.workbookBreakdown;
+  const money = (amount) => formatMoney(amount, payslip.legacyCurrency);
+  const columns = payslipColumns(payslip);
+  const table = (title, rows, totalLabel, total, amountTitle = "Amount") => (
+    <table className="ps-table" aria-label={title}>
+      <thead>
+        <tr>
+          <th>{title}</th>
+          <th className="ps-amount">{amountTitle}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.label}>
+            <td className="ps-earning">{row.label}</td>
+            <td className="ps-amount">{money(row.amount)}</td>
+          </tr>
+        ))}
+        {totalLabel && (
+          <tr className="ps-subtotal">
+            <td>{totalLabel}</td>
+            <td className="ps-amount">{money(total)}</td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
   return (
     <div className={`ps-sheet ps-${preset}`} style={{ "--ps-brand": color }}>
       <div
@@ -25,84 +45,45 @@ const PayslipSheet = ({ payslip, letterhead }) => {
           borderBottomWidth: headerStyle === "plain" ? 0 : headerStyle === "accent" ? 4 : undefined,
         }}
       >
-        {logo && <img className="ps-logo" src={`data:${logo.mime};base64,${logo.data}`} alt={company.name} />}
-        <div>
-          <p className="ps-company">{company.name}</p>
-          {company.address && <p className="ps-company-line">{company.address}</p>}
-          <p className="ps-company-line">
-            {[company.phone && `Phone: ${company.phone}`, company.email && `Email: ${company.email}`]
-              .filter(Boolean)
-              .join(" | ")}
-          </p>
+        <div className="ps-brand">
+          {logo && <img className="ps-logo" src={`data:${logo.mime};base64,${logo.data}`} alt={company.name} />}
+          <div>
+            <p className="ps-company">{company.name}</p>
+            {company.address && <p className="ps-company-line">{company.address}</p>}
+            <p className="ps-company-line">{contactOf(company)}</p>
+          </div>
         </div>
-      </div>
-
-      <div className="ps-title">
-        <h2>Payslip</h2>
-        <div className="ps-title-meta">
-          <p>
+        <div className="ps-title">
+          <h2>Payslip</h2>
+          <p className="ps-period">
             Pay period: <strong>{payslip.payPeriod}</strong>
           </p>
           <p>Payslip no: {payslip.payslipNumber}</p>
         </div>
       </div>
 
+      <h3 className="ps-section">Employee details</h3>
       <div className="ps-employee">
-        <Field label="Employee name" value={payslip.name} />
-        <Field label="Employee ID" value={payslip.id} />
-        <Field label="Designation" value={payslip.designation} />
-        <Field label="Department" value={payslip.department} />
-        <Field label="Employment country" value={payslip.employmentCountry} />
-        <Field label="Company email" value={payslip.email} />
-        <Field label="Phone no" value={payslip.phone} />
-        <Field label="Payment currency" value={payslip.paymentCurrency} />
-        <Field label="Payment status" value={payslip.paymentStatus} />
-        <Field label="Attendance breakdown" value={payslip.attendanceBreakdown.summaryText} />
+        {employeeFields(payslip).map(([label, value]) => (
+          <div className="ps-field" key={label}>
+            <span className="ps-field-label">{label}</span>
+            <span className={`ps-field-value${label === "Payment status" ? ` ps-status ${value === "Paid" ? "ps-paid" : ""}` : ""}`}>{value || "—"}</span>
+          </div>
+        ))}
       </div>
 
-      <table className="ps-table">
-        <thead>
-          <tr>
-            <th>Earnings</th>
-            <th className="ps-count">Count</th>
-            <th className="ps-amount">Amount</th>
-          </tr>
-        </thead>
+      {payslip.salaryInfo && table("Salary information (increment already included, not added again)", payslip.salaryInfo, "", 0, "Monthly")}
+      {table("Earnings", columns.earnings, columns.deductions.length ? "Total earnings" : "", columns.totalEarnings)}
+      {columns.deductions.length > 0 && table("Deductions", columns.deductions, "Total deductions", columns.totalDeductions)}
+
+      <table className="ps-net">
         <tbody>
-          {payslip.earnings.map((row) => (
-            <tr key={row.label}>
-              <td className="ps-earning">
-                {row.label}
-                {row.rate && <span className="ps-rate">{row.rate}</span>}
-              </td>
-              <td className="ps-count">{row.count}</td>
-              <td className="ps-amount">{formatMoney(row.amount, payslip.legacyCurrency)}</td>
-            </tr>
-          ))}
-          <tr className="ps-gross">
-            <td>Total (existing day/hour calculation, {payslip.legacyCurrency})</td>
-            <td className="ps-count" />
-            <td className="ps-amount">{formatMoney(payslip.total, payslip.legacyCurrency)}</td>
+          <tr>
+            <td>{payslip.totalLabel} ({payslip.legacyCurrency})</td>
+            <td className="ps-net-amount">{money(payslip.total)}</td>
           </tr>
         </tbody>
       </table>
-
-      {breakdown && (
-        <table className="ps-table ps-workbook-table">
-          <thead>
-            <tr><th colSpan="2">Workbook salary breakdown</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Basic salary</td><td className="ps-amount">{formatMoney(breakdown.basicSalary, payslip.paymentCurrency)}</td></tr>
-            <tr><td>Allowance</td><td className="ps-amount">{formatMoney(breakdown.allowance, payslip.paymentCurrency)}</td></tr>
-            <tr><td>Incentive (shown separately)</td><td className="ps-amount">{formatMoney(breakdown.incentive, payslip.paymentCurrency)}</td></tr>
-            <tr className="ps-gross"><td>Gross salary (incentive excluded)</td><td className="ps-amount">{formatMoney(breakdown.grossSalary, payslip.paymentCurrency)}</td></tr>
-            <tr><td>No-pay leave deduction ({breakdown.noPayLeaveDays} day(s))</td><td className="ps-amount">{formatMoney(breakdown.noPayLeaveDeduction, payslip.paymentCurrency)}</td></tr>
-            <tr><td>Missing leads deduction ({breakdown.missingLeadsHours} hour(s))</td><td className="ps-amount">{formatMoney(breakdown.missingLeadsDeduction, payslip.paymentCurrency)}</td></tr>
-            <tr className="ps-gross"><td>Net pay</td><td className="ps-amount">{breakdown.netPay === null ? "Pending HR policy decision" : formatMoney(breakdown.netPay, payslip.paymentCurrency)}</td></tr>
-          </tbody>
-        </table>
-      )}
 
       <p className="ps-note" style={{ borderTopWidth: footerStyle === "plain" ? 0 : undefined }}>
         This is a computer-generated payslip and does not require a signature.

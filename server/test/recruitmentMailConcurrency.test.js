@@ -23,11 +23,15 @@ Object.assign(process.env, {
 
 const SENDER = "sender.qa@example.test";
 const BODY_EMAIL = "testcandidate.qa@example.test";
-const message = ({ withCv }) => Buffer.from([
+const message = ({
+  withCv,
+  subject = "Application for Junior Software Developer",
+  body = `I am applying for the Junior Software Developer position.\nName: Test Candidate\nEmail: ${BODY_EMAIL}\n`,
+}) => Buffer.from([
   "Message-ID: <qa-concurrency-1@example.test>",
   `From: QA Sender <${SENDER}>`,
   "To: recruiting@example.test",
-  "Subject: Application for Junior Software Developer",
+  `Subject: ${subject}`,
   "Date: Mon, 23 Nov 2026 20:58:17 +0000",
   "MIME-Version: 1.0",
   'Content-Type: multipart/mixed; boundary="b"',
@@ -35,7 +39,7 @@ const message = ({ withCv }) => Buffer.from([
   "--b",
   "Content-Type: text/plain; charset=utf-8",
   "",
-  `I am applying for the Junior Software Developer position.\nName: Test Candidate\nEmail: ${BODY_EMAIL}\n`,
+  body,
   ...(withCv ? [
     "--b",
     'Content-Type: text/plain; name="cv.txt"',
@@ -80,6 +84,11 @@ before(async () => {
   const proxy = new Proxy({}, { get: (_, key) => database[key] });
   const bucket = { file: () => ({ save: async () => {} }) };
   const recruitmentFirestore = createRecruitmentFirestoreService({ database: proxy, bucket });
+  // Sending writes an audit entry through the real database client. With no network that client
+  // waits on retries and keeps this test process alive; the audit is not what is tested here.
+  mock.module(new URL("../services/auditService.js", import.meta.url).href, {
+    namedExports: { auditSafe: (value) => JSON.parse(JSON.stringify(value)), writeAuditEntry: async () => true, logAudit: async () => true },
+  });
   mock.module(new URL("../services/recruitmentFirebaseService.js", import.meta.url).href, {
     namedExports: { recruitmentFirestore },
   });
@@ -107,7 +116,7 @@ test("two backend instances polling the same email at once store it once", async
   assert.equal(a.processedCount + b.processedCount, 1);
   assert.equal(a.skippedCount + b.skippedCount, 1, "the losing instance must report a duplicate skip");
   const reservation = database.dump("recruitmentUniqueKeys")[
-    createHash("sha256").update("email-message:<qa-concurrency-1@example.test>").digest("hex")
+    createHash("sha256").update("email-message:main:<qa-concurrency-1@example.test>").digest("hex")
   ];
   assert.equal(reservation?.collection, "recruitmentEmailReplies");
 });
@@ -136,7 +145,8 @@ test("overlapping polls in one process share a single IMAP session and result", 
   // Once finished, the next poll runs normally (and finds the message already stored).
   const next = await quiet(() => instanceA.pollRecruitmentEmails());
   assert.equal(imap.constructed, 2);
-  assert.equal(next.skippedCount, 1);
+  assert.equal(next.processedCount, 1);
+  assert.equal(next.skippedCount, 0);
 });
 
 test("a record stored before reservations existed is still not duplicated", async () => {
@@ -152,14 +162,34 @@ test("a record stored before reservations existed is still not duplicated", asyn
   assert.equal(rows("recruitmentEmailReplies").length, 1);
 });
 
-test("business rules: no CV keeps the email in Needs Review with no candidate or application", async () => {
+// Phase 3 rule (TL review): an application naming an open job is linked to it even without a CV.
+test("business rules: no CV but a named open job creates one candidate and application", async () => {
   imap.messages = [message({ withCv: false })];
+  await quiet(() => instanceA.pollRecruitmentEmails());
+  const [reply] = rows("recruitmentEmailReplies");
+  assert.equal(reply.processingStatus, "Processed");
+  assert.equal(reply.processingNote, "Application received without a CV");
+  assert.equal(rows("recruitmentCandidates").length, 1);
+  assert.equal(rows("recruitmentCandidates")[0].email, SENDER);
+  assert.equal(rows("recruitmentApplications").length, 1);
+  assert.equal(rows("recruitmentApplications")[0].jobId, "job1");
+});
+
+test("business rules: no CV and no named job keeps the email in Needs Review with no candidate", async () => {
+  imap.messages = [message({ withCv: false, subject: "Question about a job", body: "Do you have any openings at the moment?" })];
   await quiet(() => instanceA.pollRecruitmentEmails());
   const [reply] = rows("recruitmentEmailReplies");
   assert.equal(reply.processingStatus, "Needs Review");
   assert.equal(reply.processingNote, "No CV attachment found");
   assert.equal(rows("recruitmentCandidates").length, 0);
   assert.equal(rows("recruitmentApplications").length, 0);
+});
+
+test("concurrent no-CV applications from one sender create exactly one candidate and application", async () => {
+  imap.messages = [message({ withCv: false })];
+  await quiet(() => Promise.all([instanceA.pollRecruitmentEmails(), instanceB.pollRecruitmentEmails()]));
+  assert.equal(rows("recruitmentCandidates").length, 1);
+  assert.equal(rows("recruitmentApplications").length, 1);
 });
 
 test("business rules: with a CV the candidate email is the sender, never an address from the body", async () => {
@@ -171,9 +201,26 @@ test("business rules: with a CV the candidate email is the sender, never an addr
   assert.equal(rows("recruitmentApplications")[0].jobId, "job1");
 });
 
+test("a development machine never starts mailbox polling unless background jobs are switched on", async () => {
+  await instanceB.initializeEmailPolling();
+  process.env.NODE_ENV = "development";
+  delete process.env.ENABLE_BACKGROUND_JOBS;
+  try {
+    imap.messages = [];
+    imap.constructed = 0;
+    await quiet(async () => { instanceB.startEmailPolling(); });
+    await new Promise((resolve) => setTimeout(resolve, 2400));
+    assert.equal(imap.constructed, 0, "the real mailbox was polled from a development machine");
+  } finally {
+    instanceB.stopEmailPolling();
+    process.env.NODE_ENV = "test";
+  }
+});
+
 test("stopping polling cancels a start-up poll that has not fired yet (settings save restart)", async () => {
   await instanceB.initializeEmailPolling(); // marks polling initialised (no poll in test mode)
   process.env.NODE_ENV = "development"; // let startEmailPolling schedule its timers
+  process.env.ENABLE_BACKGROUND_JOBS = "true"; // off by default outside a hosted server (fake IMAP here)
   try {
     imap.messages = [];
     await quiet(async () => {
@@ -190,5 +237,6 @@ test("stopping polling cancels a start-up poll that has not fired yet (settings 
   } finally {
     instanceB.stopEmailPolling();
     process.env.NODE_ENV = "test";
+    delete process.env.ENABLE_BACKGROUND_JOBS;
   }
 });

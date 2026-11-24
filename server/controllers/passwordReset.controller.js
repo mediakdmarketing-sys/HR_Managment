@@ -1,5 +1,5 @@
 import { firebaseAuth, firestore } from "../config/firebase.js";
-import { allowedOrigins } from "../config/origins.js";
+import { appLinkBase } from "../config/origins.js";
 import { isMailConfigured, scrubSmtpError, sendPasswordResetMail } from "../services/mailService.js";
 import { isActiveHrRecord } from "../utils/employeeDirectory.js";
 
@@ -16,17 +16,17 @@ const isLimited = (key, limit) => {
   return times.length >= limit;
 };
 
-// The link goes back to the site the request came from, if it is one of ours.
-const frontendUrl = (req) => {
-  const origin = String(req.get("origin") || "").replace(/\/$/, "");
-  if (allowedOrigins.includes(origin)) return origin;
-  return allowedOrigins.find((url) => url.startsWith("https://")) || allowedOrigins[0];
-};
-
 export const requestPasswordReset = async (req, res) => {
   // Do not fall back to Firebase's generic reset email; only HR-linked records may reset.
   if (!isMailConfigured()) {
     return res.status(503).json({ success: false, code: "MAIL_NOT_CONFIGURED", message: "Email is not configured" });
+  }
+
+  // Without a configured address the live server sends nothing rather than guess a site.
+  const base = appLinkBase(req.get("origin"));
+  if (!base) {
+    console.error("Password reset is not available: set APP_URL (or CLIENT_URL) to the app's https address.");
+    return res.status(503).json({ success: false, code: "APP_URL_NOT_CONFIGURED", message: "Password reset is not available right now." });
   }
 
   const email = String(req.body.email || "").trim().toLowerCase();
@@ -59,7 +59,7 @@ export const requestPasswordReset = async (req, res) => {
 
     const firebaseLink = await firebaseAuth.generatePasswordResetLink(email);
     const code = new URL(firebaseLink).searchParams.get("oobCode");
-    const link = `${frontendUrl(req)}/reset-password?mode=resetPassword&oobCode=${encodeURIComponent(code)}`;
+    const link = `${base}/reset-password?mode=resetPassword&oobCode=${encodeURIComponent(code)}`;
     await sendPasswordResetMail({ to: email, name: user.displayName, link });
     return done();
   } catch (error) {

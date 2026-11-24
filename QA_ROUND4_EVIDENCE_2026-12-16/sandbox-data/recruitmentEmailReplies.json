@@ -1,0 +1,65 @@
+[
+  {
+    "id": "5kGX2dHuelP00I1HOvQd",
+    "mailboxId": "ce628272-52ae-407c-b477-11ffcd86ee03",
+    "subject": "HR Executive Application",
+    "receivedAt": "2026-12-16T16:33:08.000Z",
+    "applicationId": "dKtV2hS7SLoggReCYNz4"
+  },
+  {
+    "id": "6ktBPsNFb6hS5hs4Z3SQ",
+    "mailboxId": "main",
+    "subject": "Software Developer Application",
+    "receivedAt": "2026-12-16T16:34:11.000Z",
+    "applicationId": "65PqhXxTSpOhAdByScR9"
+  },
+  {
+    "id": "JCHxMJZU5VCaQDfUWwXZ",
+    "mailboxId": "main",
+    "subject": "Software Developer Application",
+    "receivedAt": "2026-12-16T16:33:08.000Z",
+    "applicationId": "65PqhXxTSpOhAdByScR9"
+  },
+  {
+    "id": "Lrg3CVtSq2zi2C2KExfU",
+    "mailboxId": "04a45004-a112-4688-94ee-a31d5fdaf289",
+    "subject": "Customer Service Executive Application",
+    "receivedAt": "2026-12-16T16:24:58.000Z",
+    "applicationId": "3WhYeV6F08GX34K8AzOn"
+  },
+  {
+    "id": "ObdwzmucN4IEo1dYrIh5",
+    "mailboxId": "ce628272-52ae-407c-b477-11ffcd86ee03",
+    "subject": "HR Executive Application",
+    "receivedAt": "2026-12-16T16:24:58.000Z",
+    "applicationId": "dKtV2hS7SLoggReCYNz4"
+  },
+  {
+    "id": "S2K22SaMpELIo3ahNAQ7",
+    "mailboxId": "04a45004-a112-4688-94ee-a31d5fdaf289",
+    "subject": "Customer Service Executive Application",
+    "receivedAt": "2026-12-16T16:35:00.000Z",
+    "applicationId": "3WhYeV6F08GX34K8AzOn"
+  },
+  {
+    "id": "iR2GYGDmcyI4wYmhQaFh",
+    "mailboxId": "04a45004-a112-4688-94ee-a31d5fdaf289",
+    "subject": "Customer Service Executive Application",
+    "receivedAt": "2026-12-16T16:33:08.000Z",
+    "applicationId": "3WhYeV6F08GX34K8AzOn"
+  },
+  {
+    "id": "qYpsXb04XbyLvEn7T3lD",
+    "mailboxId": "ce628272-52ae-407c-b477-11ffcd86ee03",
+    "subject": "HR Executive Application",
+    "receivedAt": "2026-12-16T16:34:37.000Z",
+    "applicationId": "dKtV2hS7SLoggReCYNz4"
+  },
+  {
+    "id": "rmldDVgYghf1zzewPVjP",
+    "mailboxId": "main",
+    "subject": "Software Developer Application",
+    "receivedAt": "2026-12-16T16:24:58.000Z",
+    "applicationId": "65PqhXxTSpOhAdByScR9"
+  }
+]

@@ -14,9 +14,10 @@ import {
   updateIdentityVerificationService,
   deleteIdentityDocService,
 } from "../services/identityDocService.js";
+import requirePermission from "../middleware/permissionMiddleware.js";
 
 const router = express.Router({ mergeParams: true });
-router.use(authMiddleware, authorize("HR"));
+router.use(authMiddleware, authorize("HR"), requirePermission("identity"));
 
 const recentlyAuthenticated = (viewer) =>
   isRecentlyAuthenticated(viewer?.auth_time, Date.now());
@@ -34,7 +35,7 @@ router.get("/", async (req, res) => {
     const docs = await listIdentityDocsService(req.params.id);
     res.json({ success: true, data: docs });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, ...(err.code === "IDENTITY_KEY_UNAVAILABLE" ? { code: err.code } : {}) });
   }
 });
 
@@ -54,7 +55,7 @@ router.post("/", async (req, res) => {
     });
     res.status(201).json({ success: true, data: doc });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, ...(err.code === "IDENTITY_KEY_UNAVAILABLE" ? { code: err.code } : {}) });
   }
 });
 
@@ -64,21 +65,25 @@ router.get("/:docId/full", async (req, res) => {
     if (!recentlyAuthenticated(req.user)) {
       return reauthRequired(res);
     }
-    const result = await getFullIdentityNumberService(req.params.docId, req.user.name || req.user.email);
+    const result = await getFullIdentityNumberService(req.params.docId, req.user.name || req.user.email, req.params.id);
     res.setHeader("Cache-Control", "no-store");
     res.json({ success: true, data: result });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, ...(err.code === "IDENTITY_KEY_UNAVAILABLE" ? { code: err.code } : {}) });
   }
 });
 
-// GET /api/users/:id/identity/:docId/download — signed URL for identity image
+// GET /api/users/:id/identity/:docId/download — signed URL for identity image (recent re-auth, audited)
 router.get("/:docId/download", async (req, res) => {
   try {
-    const url = await getIdentityDocDownloadUrlService(req.params.docId);
+    if (!recentlyAuthenticated(req.user)) {
+      return reauthRequired(res);
+    }
+    const url = await getIdentityDocDownloadUrlService(req.params.docId, req.user.name || req.user.email, req.params.id);
+    res.setHeader("Cache-Control", "no-store");
     res.json({ success: true, data: { url } });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, ...(err.code === "IDENTITY_KEY_UNAVAILABLE" ? { code: err.code } : {}) });
   }
 });
 
@@ -86,20 +91,20 @@ router.get("/:docId/download", async (req, res) => {
 router.patch("/:docId/verify", async (req, res) => {
   try {
     const { verificationStatus } = req.body;
-    const result = await updateIdentityVerificationService(req.params.docId, verificationStatus, req.user.name || req.user.email);
+    const result = await updateIdentityVerificationService(req.params.docId, verificationStatus, req.user.name || req.user.email, req.params.id);
     res.json({ success: true, data: result });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, ...(err.code === "IDENTITY_KEY_UNAVAILABLE" ? { code: err.code } : {}) });
   }
 });
 
 // DELETE /api/users/:id/identity/:docId
 router.delete("/:docId", async (req, res) => {
   try {
-    await deleteIdentityDocService(req.params.docId, req.user.name || req.user.email);
+    await deleteIdentityDocService(req.params.docId, req.user.name || req.user.email, req.params.id);
     res.json({ success: true, message: "Identity document deleted" });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, ...(err.code === "IDENTITY_KEY_UNAVAILABLE" ? { code: err.code } : {}) });
   }
 });
 

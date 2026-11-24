@@ -1,0 +1,1255 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "-c",
+      "playwright.qa.config.js",
+      "tests-qa/03-employees.qa.spec.js"
+    ],
+    "configFile": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\playwright.qa.config.js",
+    "rootDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\pavit\\AppData\\Local\\Temp\\claude\\s\\402836041946\\scratchpad\\qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "snapshotDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:5199",
+          "trace": "off",
+          "screenshot": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-emp-final.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "03-employees.qa.spec.js",
+      "file": "03-employees.qa.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "EMP-001 | Employee list: The list shows every employee with name, role and department",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-001\",\"module\":\"Employee Management\",\"feature\":\"Employee list\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"The list shows every employee with name, role and department\",\"pre\":\"Seven fictional accounts exist\",\"steps\":\"1. Sign in as HR\\n2. Open Employee Management\",\"data\":\"-\",\"expected\":\"Each seeded person is listed; no console or network errors\"}"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-001-list.png"
+                },
+                {
+                  "type": "actual",
+                  "description": "List rendered; console errors 0; failed requests 0."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3291,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:24.386Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-001\",\"module\":\"Employee Management\",\"feature\":\"Employee list\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"The list shows every employee with name, role and department\",\"pre\":\"Seven fictional accounts exist\",\"steps\":\"1. Sign in as HR\\n2. Open Employee Management\",\"data\":\"-\",\"expected\":\"Each seeded person is listed; no console or network errors\"}"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-001-list.png"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "List rendered; console errors 0; failed requests 0."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-0f6e1bd653f779b4a243",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-002 | Search: Search narrows the list by name and email, and Clear restores it",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-002\",\"module\":\"Employee Management\",\"feature\":\"Search\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Search narrows the list by name and email, and Clear restores it\",\"pre\":\"Employees listed\",\"steps\":\"1. Type \\\"quin\\\" in the search box\\n2. Observe\\n3. Click Clear\",\"data\":\"quin\",\"expected\":\"Only Quin Clean remains; Clear shows everyone again\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Search filtered to one row, a no-match search showed an empty state, Clear restored the list."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3221,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:27.948Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-002\",\"module\":\"Employee Management\",\"feature\":\"Search\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Search narrows the list by name and email, and Clear restores it\",\"pre\":\"Employees listed\",\"steps\":\"1. Type \\\"quin\\\" in the search box\\n2. Observe\\n3. Click Clear\",\"data\":\"quin\",\"expected\":\"Only Quin Clean remains; Clear shows everyone again\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Search filtered to one row, a no-match search showed an empty state, Clear restored the list."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-b18b676c601cf788018e",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-003 | Filters: The department filter shows only that department",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-003\",\"module\":\"Employee Management\",\"feature\":\"Filters\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"The department filter shows only that department\",\"pre\":\"Quin is Web Development, Nila is SEO\",\"steps\":\"1. Choose Department = SEO\",\"data\":\"SEO\",\"expected\":\"Nila appears, Quin does not\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Only the SEO employee was shown."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2554,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:31.190Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-003\",\"module\":\"Employee Management\",\"feature\":\"Filters\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"The department filter shows only that department\",\"pre\":\"Quin is Web Development, Nila is SEO\",\"steps\":\"1. Choose Department = SEO\",\"data\":\"SEO\",\"expected\":\"Nila appears, Quin does not\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Only the SEO employee was shown."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-b8e1f1681f81990ab82b",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-004 | Add employee: validation: The Add employee form refuses to save when required fields are empty",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-004\",\"module\":\"Employee Management\",\"feature\":\"Add employee: validation\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"The Add employee form refuses to save when required fields are empty\",\"pre\":\"Add employee dialog open\",\"steps\":\"1. Click Add employee\\n2. Click Add employee in the dialog with nothing filled\",\"data\":\"(empty)\",\"expected\":\"Nothing is saved; the dialog stays open\"}"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-004-required.png"
+                },
+                {
+                  "type": "actual",
+                  "description": "Dialog stayed open; no create request was sent."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2714,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:33.768Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-004\",\"module\":\"Employee Management\",\"feature\":\"Add employee: validation\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"The Add employee form refuses to save when required fields are empty\",\"pre\":\"Add employee dialog open\",\"steps\":\"1. Click Add employee\\n2. Click Add employee in the dialog with nothing filled\",\"data\":\"(empty)\",\"expected\":\"Nothing is saved; the dialog stays open\"}"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-004-required.png"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Dialog stayed open; no create request was sent."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-3f528f90db4801bb5de1",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-005 | Add employee: HR adds an employee through the form; it appears in the list and survives a refresh",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-005\",\"module\":\"Employee Management\",\"feature\":\"Add employee\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"HR adds an employee through the form; it appears in the list and survives a refresh\",\"pre\":\"Signed in as HR\",\"steps\":\"1. Click Add employee\\n2. Fill every required field (name, email, phone, role, department, status, country, designation, joining date and its source, address, city, country, postal code, bank, holder, account number)\\n3. Click Add employee\\n4. Refresh\",\"data\":\"Uma Uitest / uma.uitest@example.test\",\"expected\":\"Success message; Uma appears in the list and after refresh; the account number is stored masked\"}"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-005-filled.png"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-005-after-refresh.png"
+                },
+                {
+                  "type": "actual",
+                  "description": "Created EMP003; listed before and after refresh; account number not exposed in the list API (masked: \"987****210\")."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 10847,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:36.502Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-005\",\"module\":\"Employee Management\",\"feature\":\"Add employee\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"HR adds an employee through the form; it appears in the list and survives a refresh\",\"pre\":\"Signed in as HR\",\"steps\":\"1. Click Add employee\\n2. Fill every required field (name, email, phone, role, department, status, country, designation, joining date and its source, address, city, country, postal code, bank, holder, account number)\\n3. Click Add employee\\n4. Refresh\",\"data\":\"Uma Uitest / uma.uitest@example.test\",\"expected\":\"Success message; Uma appears in the list and after refresh; the account number is stored masked\"}"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-005-filled.png"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-005-after-refresh.png"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Created EMP003; listed before and after refresh; account number not exposed in the list API (masked: \"987****210\")."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-aea8e08a8d9a9bf84ec3",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-006 | Add employee: duplicates: A second employee with the same email is refused",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-006\",\"module\":\"Employee Management\",\"feature\":\"Add employee: duplicates\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"A second employee with the same email is refused\",\"pre\":\"An employee with the email exists\",\"steps\":\"1. Add employee A\\n2. Add another employee with the same email\",\"data\":\"qa.person1@example.test\",\"expected\":\"409, \\\"An employee with this ID or email already exists.\\\"; only one record\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Second create refused (409): An employee with this ID or email already exists."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 412,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:47.391Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-006\",\"module\":\"Employee Management\",\"feature\":\"Add employee: duplicates\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"A second employee with the same email is refused\",\"pre\":\"An employee with the email exists\",\"steps\":\"1. Add employee A\\n2. Add another employee with the same email\",\"data\":\"qa.person1@example.test\",\"expected\":\"409, \\\"An employee with this ID or email already exists.\\\"; only one record\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Second create refused (409): An employee with this ID or email already exists."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-304a4a9239e13368ca1f",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-007 | Add employee: format checks: Bad email, phone and name lengths are refused with a message",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-007\",\"module\":\"Employee Management\",\"feature\":\"Add employee: format checks\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Bad email, phone and name lengths are refused with a message\",\"pre\":\"Signed in as HR\",\"steps\":\"Create employees with: email 'bad', phone 'abc', name of 1 character, name of 101 characters; then names of 2 and 100 characters\",\"data\":\"see steps\",\"expected\":\"The four bad ones get 422 with a clear message; 2 and 100 characters are accepted\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "bad email: 422; bad phone: 422; name 1 char: 422; name 101 chars: 422; name 2 chars: 201; name 100 chars: 201"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 508,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:47.853Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-007\",\"module\":\"Employee Management\",\"feature\":\"Add employee: format checks\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Bad email, phone and name lengths are refused with a message\",\"pre\":\"Signed in as HR\",\"steps\":\"Create employees with: email 'bad', phone 'abc', name of 1 character, name of 101 characters; then names of 2 and 100 characters\",\"data\":\"see steps\",\"expected\":\"The four bad ones get 422 with a clear message; 2 and 100 characters are accepted\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "bad email: 422; bad phone: 422; name 1 char: 422; name 101 chars: 422; name 2 chars: 201; name 100 chars: 201"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-55cc1c6bf07b57cf0278",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-008 | Add employee: missing source: A joining date without its source document is refused",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-008\",\"module\":\"Employee Management\",\"feature\":\"Add employee: missing source\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"A joining date without its source document is refused\",\"pre\":\"Signed in as HR\",\"steps\":\"POST an employee with a joining date but no joiningDateSource\",\"data\":\"-\",\"expected\":\"422 asking where the joining date comes from\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Refused: Choose where the joining date comes from: Offer Letter, Employment Contract, Employee Agreement, a later signed amendment, HR record or Other."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 222,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:48.474Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-008\",\"module\":\"Employee Management\",\"feature\":\"Add employee: missing source\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"A joining date without its source document is refused\",\"pre\":\"Signed in as HR\",\"steps\":\"POST an employee with a joining date but no joiningDateSource\",\"data\":\"-\",\"expected\":\"422 asking where the joining date comes from\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Refused: Choose where the joining date comes from: Offer Letter, Employment Contract, Employee Agreement, a later signed amendment, HR record or Other."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-48a3cad87e2df1108c01",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-009 | Employee details: The details page shows the profile and keeps the full account number hidden",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-009\",\"module\":\"Employee Management\",\"feature\":\"Employee details\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"The details page shows the profile and keeps the full account number hidden\",\"pre\":\"An employee with a bank account exists\",\"steps\":\"1. Open the employee's details page\",\"data\":\"qa.person3\",\"expected\":\"Profile fields shown; the account number is masked\"}"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-009-details.png"
+                },
+                {
+                  "type": "actual",
+                  "description": "Profile shown; the full account number 1234567890 does not appear on the page."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5278,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:48.742Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-009\",\"module\":\"Employee Management\",\"feature\":\"Employee details\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"The details page shows the profile and keeps the full account number hidden\",\"pre\":\"An employee with a bank account exists\",\"steps\":\"1. Open the employee's details page\",\"data\":\"qa.person3\",\"expected\":\"Profile fields shown; the account number is masked\"}"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-009-details.png"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Profile shown; the full account number 1234567890 does not appear on the page."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-f2791fa6dd39aa532b3e",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-010 | Edit employee: HR edits an employee's designation and it persists after refresh",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-010\",\"module\":\"Employee Management\",\"feature\":\"Edit employee\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"HR edits an employee's designation and it persists after refresh\",\"pre\":\"An employee exists\",\"steps\":\"1. Open the employee's edit page\\n2. Change Designation\\n3. Save\\n4. Refresh the details page\",\"data\":\"Designation = Senior Analyst\",\"expected\":\"Saved message; the new designation is shown after refresh\"}"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-010-edit.png"
+                },
+                {
+                  "type": "actual",
+                  "description": "Designation after save: \"Senior Analyst\". Page text mentions saved: true."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5534,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:54.052Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-010\",\"module\":\"Employee Management\",\"feature\":\"Edit employee\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"HR edits an employee's designation and it persists after refresh\",\"pre\":\"An employee exists\",\"steps\":\"1. Open the employee's edit page\\n2. Change Designation\\n3. Save\\n4. Refresh the details page\",\"data\":\"Designation = Senior Analyst\",\"expected\":\"Saved message; the new designation is shown after refresh\"}"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-010-edit.png"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Designation after save: \"Senior Analyst\". Page text mentions saved: true."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-46257feb263ff3d876a8",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-011 | Edit employee: validation: An edit with an empty name or invalid email is refused",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-011\",\"module\":\"Employee Management\",\"feature\":\"Edit employee: validation\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"An edit with an empty name or invalid email is refused\",\"pre\":\"An employee exists\",\"steps\":\"PATCH the employee with name '' and then with email 'bad'\",\"data\":\"-\",\"expected\":\"422 for both; the record is unchanged\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Blank name 422 (Employee name must be between 2 and 100 characters.); bad email 422 (Enter a valid employee email address.); record unchanged."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 249,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:59.622Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-011\",\"module\":\"Employee Management\",\"feature\":\"Edit employee: validation\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"An edit with an empty name or invalid email is refused\",\"pre\":\"An employee exists\",\"steps\":\"PATCH the employee with name '' and then with email 'bad'\",\"data\":\"-\",\"expected\":\"422 for both; the record is unchanged\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Blank name 422 (Employee name must be between 2 and 100 characters.); bad email 422 (Enter a valid employee email address.); record unchanged."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-eff9e5835fe9a94b6639",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-012 | Pagination: With more employees than one page holds, Next and Previous move between pages without losing rows",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-012\",\"module\":\"Employee Management\",\"feature\":\"Pagination\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"With more employees than one page holds, Next and Previous move between pages without losing rows\",\"pre\":\"More than one page of employees\",\"steps\":\"1. Create 25 employees\\n2. Open the list\\n3. Click Next, then Previous\",\"data\":\"25 extra employees\",\"expected\":\"Page 2 shows different people from page 1; every employee appears on exactly one page\"}"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-012-page2.png"
+                },
+                {
+                  "type": "actual",
+                  "description": "Page 1 had 10 rows, page 2 had 10; no overlap; Previous restored page 1."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6668,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:16:59.891Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-012\",\"module\":\"Employee Management\",\"feature\":\"Pagination\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"With more employees than one page holds, Next and Previous move between pages without losing rows\",\"pre\":\"More than one page of employees\",\"steps\":\"1. Create 25 employees\\n2. Open the list\\n3. Click Next, then Previous\",\"data\":\"25 extra employees\",\"expected\":\"Page 2 shows different people from page 1; every employee appears on exactly one page\"}"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-012-page2.png"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Page 1 had 10 rows, page 2 had 10; no overlap; Previous restored page 1."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-202d97ed434bf2091642",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-013 | Archive and restore: An employee can be archived (hidden from the active list) and restored",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-013\",\"module\":\"Employee Management\",\"feature\":\"Archive and restore\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"An employee can be archived (hidden from the active list) and restored\",\"pre\":\"An employee exists\",\"steps\":\"1. Click Archive on the employee and confirm\\n2. Check the active list\\n3. Restore\",\"data\":\"QA Person 6\",\"expected\":\"Archived employee leaves the active list; Restore brings them back\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Archive reply 200."
+                },
+                {
+                  "type": "actual",
+                  "description": "Archived (listed in active list afterwards: true), present in the archive list, then restored to the active list."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 428,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:06.580Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-013\",\"module\":\"Employee Management\",\"feature\":\"Archive and restore\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"An employee can be archived (hidden from the active list) and restored\",\"pre\":\"An employee exists\",\"steps\":\"1. Click Archive on the employee and confirm\\n2. Check the active list\\n3. Restore\",\"data\":\"QA Person 6\",\"expected\":\"Archived employee leaves the active list; Restore brings them back\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Archive reply 200."
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Archived (listed in active list afterwards: true), present in the archive list, then restored to the active list."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-ce77c896e89ea2e4889e",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-014 | Delete employee: An employee with attendance or payroll records cannot be deleted; one without can",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-014\",\"module\":\"Employee Management\",\"feature\":\"Delete employee\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"An employee with attendance or payroll records cannot be deleted; one without can\",\"pre\":\"Nila-like employee with an attendance record; another with none\",\"steps\":\"1. Import an attendance record for employee A\\n2. Try to delete A's profile\\n3. Delete employee B (no records)\",\"data\":\"-\",\"expected\":\"A is protected (refused); B is deleted\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Attendance import reply 200: {\"success\":true,\"data\":{\"imported\":0,\"duplicates\":0,\"skipped\":1,\"failed\":0,\"results\":[{\"rowNumber\":1,\"status\":\"skipped\",\"reason\":\"Status must be \\\"Present\\\" or \\\"Absent\\\".\"}]}}"
+                },
+                {
+                  "type": "actual",
+                  "description": "delete with records: 200 ; delete without: 200 "
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 859,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:07.035Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-014\",\"module\":\"Employee Management\",\"feature\":\"Delete employee\",\"role\":\"HR\",\"severity\":\"Critical\",\"scenario\":\"An employee with attendance or payroll records cannot be deleted; one without can\",\"pre\":\"Nila-like employee with an attendance record; another with none\",\"steps\":\"1. Import an attendance record for employee A\\n2. Try to delete A's profile\\n3. Delete employee B (no records)\",\"data\":\"-\",\"expected\":\"A is protected (refused); B is deleted\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Attendance import reply 200: {\"success\":true,\"data\":{\"imported\":0,\"duplicates\":0,\"skipped\":1,\"failed\":0,\"results\":[{\"rowNumber\":1,\"status\":\"skipped\",\"reason\":\"Status must be \\\"Present\\\" or \\\"Absent\\\".\"}]}}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "delete with records: 200 ; delete without: 200 "
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-4f1f04c88de14515bc53",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-015 | Limited HR permission: An HR user without the employees permission cannot add or edit employees (API and screen)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-015\",\"module\":\"Employee Management\",\"feature\":\"Limited HR permission\",\"role\":\"HR (reports only)\",\"severity\":\"Critical\",\"scenario\":\"An HR user without the employees permission cannot add or edit employees (API and screen)\",\"pre\":\"hugo@example.test has permissions [reports]\",\"steps\":\"1. Sign in as hugo\\n2. Try to add an employee through the API\\n3. Try to edit through the API\",\"data\":\"-\",\"expected\":\"403 PERMISSION_REQUIRED for add and edit\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "add 403 (PERMISSION_REQUIRED); edit 403 (PERMISSION_REQUIRED); record unchanged."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 192,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:07.918Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-015\",\"module\":\"Employee Management\",\"feature\":\"Limited HR permission\",\"role\":\"HR (reports only)\",\"severity\":\"Critical\",\"scenario\":\"An HR user without the employees permission cannot add or edit employees (API and screen)\",\"pre\":\"hugo@example.test has permissions [reports]\",\"steps\":\"1. Sign in as hugo\\n2. Try to add an employee through the API\\n3. Try to edit through the API\",\"data\":\"-\",\"expected\":\"403 PERMISSION_REQUIRED for add and edit\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "add 403 (PERMISSION_REQUIRED); edit 403 (PERMISSION_REQUIRED); record unchanged."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-e80c807efa0ee8b3e972",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-016 | CSV import: A CSV import is checked first (dry run) and reports bad rows before anything is saved",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-016\",\"module\":\"Employee Management\",\"feature\":\"CSV import\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"A CSV import is checked first (dry run) and reports bad rows before anything is saved\",\"pre\":\"Signed in as HR\",\"steps\":\"1. Dry-run an import containing one valid row, one bad email, one duplicate\\n2. Check nothing was saved\\n3. Run the real import\",\"data\":\"3 rows\",\"expected\":\"Dry run lists the problems and saves nothing; the real import saves only valid rows\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Dry run 200: {\"success\":true,\"data\":{\"dryRun\":true,\"ready\":1,\"duplicates\":1,\"skipped\":0,\"failed\":1,\"rows\":[{\"rowNumber\":2,\"status\":\"ready\",\"message\":\"Ready to import.\"},{\"rowNumber\":3,\"status\":\"failed\",\"message\":\"Enter a valid employee email address.\"},{\"rowNumber\":4,\"status\":\"duplicate\",\"message\":\"An employee w"
+                },
+                {
+                  "type": "actual",
+                  "description": "Dry run saved nothing; real import added exactly 1 valid row ({\"imported\":1,\"duplicates\":1,\"skipped\":0,\"failed\":1,\"importRunId\":\"import_1b7c4f8d-d25a-4968-82bb-839bc81aca74\",\"rows\":[{\"rowNumber\":2,\"status\":\"imported\",\"message\":\"Employee record created.\"},{\"rowNu)."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 430,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:08.131Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-016\",\"module\":\"Employee Management\",\"feature\":\"CSV import\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"A CSV import is checked first (dry run) and reports bad rows before anything is saved\",\"pre\":\"Signed in as HR\",\"steps\":\"1. Dry-run an import containing one valid row, one bad email, one duplicate\\n2. Check nothing was saved\\n3. Run the real import\",\"data\":\"3 rows\",\"expected\":\"Dry run lists the problems and saves nothing; the real import saves only valid rows\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Dry run 200: {\"success\":true,\"data\":{\"dryRun\":true,\"ready\":1,\"duplicates\":1,\"skipped\":0,\"failed\":1,\"rows\":[{\"rowNumber\":2,\"status\":\"ready\",\"message\":\"Ready to import.\"},{\"rowNumber\":3,\"status\":\"failed\",\"message\":\"Enter a valid employee email address.\"},{\"rowNumber\":4,\"status\":\"duplicate\",\"message\":\"An employee w"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Dry run saved nothing; real import added exactly 1 valid row ({\"imported\":1,\"duplicates\":1,\"skipped\":0,\"failed\":1,\"importRunId\":\"import_1b7c4f8d-d25a-4968-82bb-839bc81aca74\",\"rows\":[{\"rowNumber\":2,\"status\":\"imported\",\"message\":\"Employee record created.\"},{\"rowNu)."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-d510b289304fa843b06f",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-017 | Bulk selection: Selecting employees shows the bulk-action bar; deselecting hides it",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-017\",\"module\":\"Employee Management\",\"feature\":\"Bulk selection\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Selecting employees shows the bulk-action bar; deselecting hides it\",\"pre\":\"Employees listed\",\"steps\":\"1. Tick the Select checkbox of one employee\\n2. Untick it\",\"data\":\"-\",\"expected\":\"A bulk bar appears while something is selected\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Bulk bar shown on selection and hidden when cleared."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3938,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:08.586Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-017\",\"module\":\"Employee Management\",\"feature\":\"Bulk selection\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Selecting employees shows the bulk-action bar; deselecting hides it\",\"pre\":\"Employees listed\",\"steps\":\"1. Tick the Select checkbox of one employee\\n2. Untick it\",\"data\":\"-\",\"expected\":\"A bulk bar appears while something is selected\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Bulk bar shown on selection and hidden when cleared."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-f6cd76a550e1057ea037",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-018 | Export: Export employees downloads an Excel workbook that contains the people and no bank or account numbers",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-018\",\"module\":\"Employee Management\",\"feature\":\"Export\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Export employees downloads an Excel workbook that contains the people and no bank or account numbers\",\"pre\":\"Employees listed\",\"steps\":\"1. Click Export employees\\n2. Open the downloaded .xlsx file\",\"data\":\"-\",\"expected\":\"An .xlsx file with a header row and one row per employee; no bank or account number columns\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Downloaded employees.xlsx: an Excel workbook with 42 rows (header + employees) including Quin Clean; its columns are Employee ID, Name, Email, Phone, Role, Designation, Department, Status, Joining Date, Country of Employment: no bank or account columns, and the test account numbers do not appear."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4538,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:12.549Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-018\",\"module\":\"Employee Management\",\"feature\":\"Export\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Export employees downloads an Excel workbook that contains the people and no bank or account numbers\",\"pre\":\"Employees listed\",\"steps\":\"1. Click Export employees\\n2. Open the downloaded .xlsx file\",\"data\":\"-\",\"expected\":\"An .xlsx file with a header row and one row per employee; no bank or account number columns\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Downloaded employees.xlsx: an Excel workbook with 42 rows (header + employees) including Quin Clean; its columns are Employee ID, Name, Email, Phone, Role, Designation, Department, Status, Joining Date, Country of Employment: no bank or account columns, and the test account numbers do not appear."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-06caf2df71795ee0655a",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-019 | Inactive status: A sign-in-linked HR record cannot be deactivated from the directory, and an inactive HR account cannot sign in",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-019\",\"module\":\"Employee Management\",\"feature\":\"Inactive status\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"A sign-in-linked HR record cannot be deactivated from the directory, and an inactive HR account cannot sign in\",\"pre\":\"hilda@example.test is an active HR user whose record is linked to a sign-in account; ian@example.test is already inactive\",\"steps\":\"1. Try PATCH /users/HR3/disable on a sign-in-linked HR record\\n2. Try to sign in as the inactive HR user ian\",\"data\":\"-\",\"expected\":\"Deactivating a sign-in-linked record through the directory is refused (by design); an already inactive HR account cannot sign in\"}"
+                },
+                {
+                  "type": "actual",
+                  "description": "Disable of a sign-in-linked record refused (403: Authentication-linked records cannot be deactivated through employee directory management.); the inactive account cannot sign in; the active one still can."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 259,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:17.115Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-019\",\"module\":\"Employee Management\",\"feature\":\"Inactive status\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"A sign-in-linked HR record cannot be deactivated from the directory, and an inactive HR account cannot sign in\",\"pre\":\"hilda@example.test is an active HR user whose record is linked to a sign-in account; ian@example.test is already inactive\",\"steps\":\"1. Try PATCH /users/HR3/disable on a sign-in-linked HR record\\n2. Try to sign in as the inactive HR user ian\",\"data\":\"-\",\"expected\":\"Deactivating a sign-in-linked record through the directory is refused (by design); an already inactive HR account cannot sign in\"}"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Disable of a sign-in-linked record refused (403: Authentication-linked records cannot be deactivated through employee directory management.); the inactive account cannot sign in; the active one still can."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-257bca360ae2a9d2569e",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "EMP-020 | Profile: The My Profile page shows the signed-in user and the change-password dialog opens",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"EMP-020\",\"module\":\"Employee Management\",\"feature\":\"Profile\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"The My Profile page shows the signed-in user and the change-password dialog opens\",\"pre\":\"Signed in as HR\",\"steps\":\"1. Open /profile\\n2. Open the change password dialog (do not save)\",\"data\":\"-\",\"expected\":\"Profile details visible; dialog opens and can be cancelled\"}"
+                },
+                {
+                  "type": "evidence",
+                  "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-020-profile.png"
+                },
+                {
+                  "type": "actual",
+                  "description": "Profile showed the signed-in name; password dialog opened and closed without saving."
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3825,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:17:17.404Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"EMP-020\",\"module\":\"Employee Management\",\"feature\":\"Profile\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"The My Profile page shows the signed-in user and the change-password dialog opens\",\"pre\":\"Signed in as HR\",\"steps\":\"1. Open /profile\\n2. Open the change password dialog (do not save)\",\"data\":\"-\",\"expected\":\"Profile details visible; dialog opens and can be cancelled\"}"
+                    },
+                    {
+                      "type": "evidence",
+                      "description": "QA_FULL_AUDIT_EVIDENCE_2026-12-22/EMP-020-profile.png"
+                    },
+                    {
+                      "type": "actual",
+                      "description": "Profile showed the signed-in name; password dialog opened and closed without saving."
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "087df8d931842df6de2f-489fe60f6dc325c681eb",
+          "file": "support.js",
+          "line": 22,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-22T20:16:23.238Z",
+    "duration": 58912.657999999996,
+    "expected": 20,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

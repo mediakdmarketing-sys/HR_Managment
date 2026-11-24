@@ -1,0 +1,479 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "-c",
+      "playwright.qa.config.js",
+      "tests-qa/06-settings-docs-reports.qa.spec.js",
+      "-g",
+      "SET-020|SET-021|DOC-010|PAY-020|RP-020"
+    ],
+    "configFile": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\playwright.qa.config.js",
+    "rootDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/pavit/OneDrive/ドキュメント/PROJECTS/HR_Managment-main/client/tests-qa",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\pavit\\AppData\\Local\\Temp\\claude\\s\\402836041946\\scratchpad\\qa-out",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "snapshotDir": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:5199",
+          "trace": "off",
+          "screenshot": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "C:/Users/pavit/AppData/Local/Temp/claude/s/402836041946/scratchpad/qa-skip-06.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "06-settings-docs-reports.qa.spec.js",
+      "file": "06-settings-docs-reports.qa.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "SET-020 | Email send test: Send a test email and a test WhatsApp message",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"SET-020\",\"module\":\"Notifications & Settings\",\"feature\":\"Email send test\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"Send a test email and a test WhatsApp message\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"Delivered\"}"
+                },
+                {
+                  "type": "notrun",
+                  "description": "Real email and WhatsApp sending is forbidden in this audit; not run by design."
+                },
+                {
+                  "type": "skip",
+                  "description": "Real email and WhatsApp sending is forbidden in this audit; not run by design.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 2,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:40.361Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"SET-020\",\"module\":\"Notifications & Settings\",\"feature\":\"Email send test\",\"role\":\"HR\",\"severity\":\"High\",\"scenario\":\"Send a test email and a test WhatsApp message\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"Delivered\"}"
+                    },
+                    {
+                      "type": "notrun",
+                      "description": "Real email and WhatsApp sending is forbidden in this audit; not run by design."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Real email and WhatsApp sending is forbidden in this audit; not run by design.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "3a395e2ee98b20f7b6a1-4b0ea49536cf8a8673ee",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "SET-021 | Microsoft mailbox connection: Connect a Microsoft 365 mailbox",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"SET-021\",\"module\":\"Notifications & Settings\",\"feature\":\"Microsoft mailbox connection\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Connect a Microsoft 365 mailbox\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"Connected\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Needs a real Microsoft tenant; not available in the emulator."
+                },
+                {
+                  "type": "skip",
+                  "description": "Needs a real Microsoft tenant; not available in the emulator.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:40.449Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"SET-021\",\"module\":\"Notifications & Settings\",\"feature\":\"Microsoft mailbox connection\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Connect a Microsoft 365 mailbox\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"Connected\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Needs a real Microsoft tenant; not available in the emulator."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Needs a real Microsoft tenant; not available in the emulator.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "3a395e2ee98b20f7b6a1-c65a76e1bcb10aa0e89f",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "DOC-010 | Offer letter OCR auto-fill: Upload a scanned offer letter and auto-fill the fields",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"DOC-010\",\"module\":\"Documents & Offer Letters\",\"feature\":\"Offer letter OCR auto-fill\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Upload a scanned offer letter and auto-fill the fields\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"Fields filled for HR to confirm\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "OCR runs on the hosted server and its speed is unverified; a fictional scanned letter was not produced here."
+                },
+                {
+                  "type": "skip",
+                  "description": "OCR runs on the hosted server and its speed is unverified; a fictional scanned letter was not produced here.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:40.462Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"DOC-010\",\"module\":\"Documents & Offer Letters\",\"feature\":\"Offer letter OCR auto-fill\",\"role\":\"HR\",\"severity\":\"Medium\",\"scenario\":\"Upload a scanned offer letter and auto-fill the fields\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"Fields filled for HR to confirm\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "OCR runs on the hosted server and its speed is unverified; a fictional scanned letter was not produced here."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "OCR runs on the hosted server and its speed is unverified; a fictional scanned letter was not produced here.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "3a395e2ee98b20f7b6a1-5f93936657add8192514",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "PAY-020 | BOC bank upload: Upload a payment file to Bank of Ceylon",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"PAY-020\",\"module\":\"Payroll & Salary\",\"feature\":\"BOC bank upload\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Upload a payment file to Bank of Ceylon\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"-\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Bank upload formats are intentionally blocked until the bank's official format is supplied."
+                },
+                {
+                  "type": "skip",
+                  "description": "Bank upload formats are intentionally blocked until the bank's official format is supplied.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:40.475Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"PAY-020\",\"module\":\"Payroll & Salary\",\"feature\":\"BOC bank upload\",\"role\":\"HR\",\"severity\":\"Low\",\"scenario\":\"Upload a payment file to Bank of Ceylon\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"-\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Bank upload formats are intentionally blocked until the bank's official format is supplied."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Bank upload formats are intentionally blocked until the bank's official format is supplied.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "3a395e2ee98b20f7b6a1-8a191966852faf4bbabc",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        },
+        {
+          "title": "RP-020 | Scheduled reminders/functions: Scheduled Cloud Functions send reminders and sweeps",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "meta",
+                  "description": "{\"id\":\"RP-020\",\"module\":\"Reports & Analytics\",\"feature\":\"Scheduled reminders/functions\",\"role\":\"System\",\"severity\":\"Medium\",\"scenario\":\"Scheduled Cloud Functions send reminders and sweeps\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"-\"}"
+                },
+                {
+                  "type": "blocked",
+                  "description": "Scheduled functions are not deployed and cannot run in this sandbox."
+                },
+                {
+                  "type": "skip",
+                  "description": "Scheduled functions are not deployed and cannot run in this sandbox.",
+                  "location": {
+                    "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                    "line": 45,
+                    "column": 10
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T20:28:40.493Z",
+                  "annotations": [
+                    {
+                      "type": "meta",
+                      "description": "{\"id\":\"RP-020\",\"module\":\"Reports & Analytics\",\"feature\":\"Scheduled reminders/functions\",\"role\":\"System\",\"severity\":\"Medium\",\"scenario\":\"Scheduled Cloud Functions send reminders and sweeps\",\"pre\":\"-\",\"steps\":\"-\",\"data\":\"-\",\"expected\":\"-\"}"
+                    },
+                    {
+                      "type": "blocked",
+                      "description": "Scheduled functions are not deployed and cannot run in this sandbox."
+                    },
+                    {
+                      "type": "skip",
+                      "description": "Scheduled functions are not deployed and cannot run in this sandbox.",
+                      "location": {
+                        "file": "C:\\Users\\pavit\\OneDrive\\ドキュメント\\PROJECTS\\HR_Managment-main\\client\\tests-qa\\support.js",
+                        "line": 45,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "3a395e2ee98b20f7b6a1-4b932e495a2b87745c03",
+          "file": "support.js",
+          "line": 42,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-22T20:28:38.835Z",
+    "duration": 1703.1970000000001,
+    "expected": 0,
+    "skipped": 5,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

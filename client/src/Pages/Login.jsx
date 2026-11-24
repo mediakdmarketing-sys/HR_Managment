@@ -1,13 +1,24 @@
 import { useEffect, useState } from "react";
-import { Ticket, Mail, Lock, Eye, EyeOff } from "lucide-react";
-import { loginUser } from "../api/authApi";
+import { Mail, Lock, Eye, EyeOff } from "lucide-react";
+import kdLogoMark from "../assets/kd-logo-mark.png";
+import { completeLogin, loginUser } from "../api/authApi";
+import { isSecondFactorRequired, mfaErrorMessage, resolveSecondFactor } from "../utils/mfa";
+import TwoStepSetup from "../components/TwoStepSetup";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { clearSession, isLoggedIn, startSession } from "../utils/auth";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
+import { loginErrorMessage } from "../utils/loginError";
+
+// Set only by `npm run dev:isolated` and emulator tests, never in a real build.
+const SANDBOX = !!import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST;
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Two-step sign-in: the pending sign-in waiting for its code, or an account that must set one up.
+  const [secondStep, setSecondStep] = useState(null);
+  const [code, setCode] = useState("");
+  const [mustSetUp, setMustSetUp] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -31,6 +42,36 @@ export default function Login() {
       ...formData,
       [e.target.name]: e.target.value,
     });
+  };
+
+  const enter = (response) => {
+    startSession(response.data.data.token, response.data.data.user);
+    if (response.data.data.user.mustChangePassword) return navigate("/first-password", { replace: true });
+    toast.success("Welcome to HR Management", { theme: "dark" });
+    return navigate(location.state?.from || "/dashboard", { replace: true });
+  };
+
+  const refused = async (err) => {
+    // The account is signed in to Firebase, so it can add its authenticator app here.
+    if (err.response?.data?.code === "MFA_REQUIRED") return setMustSetUp(true);
+    // Firebase may have signed in even though the server rejected the user (e.g. disabled).
+    await clearSession();
+    return toast.error(loginErrorMessage(err), { theme: "dark" });
+  };
+
+  const handleCode = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+    setLoading(true);
+    try {
+      const credentials = await resolveSecondFactor(secondStep, code.trim());
+      enter(await completeLogin(credentials.user));
+    } catch (err) {
+      if (err.response) await refused(err);
+      else toast.error(mfaErrorMessage(err), { theme: "dark" });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -57,17 +98,10 @@ export default function Login() {
         password: formData.password,
       });
 
-      startSession(response.data.data.token, response.data.data.user);
-
-      toast.success("Welcome to HR Management", { theme: "dark" });
-
-      navigate(location.state?.from || "/dashboard", { replace: true });
+      enter(response);
     } catch (err) {
-      // Firebase may have signed in even though the server rejected the user (e.g. disabled).
-      await clearSession();
-      toast.error(err.response?.data?.message || "Login failed", {
-        theme: "dark",
-      });
+      if (isSecondFactorRequired(err)) setSecondStep(err);
+      else await refused(err);
     } finally {
       setLoading(false);
     }
@@ -89,7 +123,8 @@ export default function Login() {
           />
 
           <div className="absolute inset-0 bg-linear-to-br from-slate-950/90 via-slate-800/80 to-teal-700/70 flex flex-col justify-between p-10">
-            <div className="inline-flex w-fit rounded-full border border-white/20 bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur">
+            <div className="inline-flex w-fit items-center gap-3 rounded-full border border-white/20 bg-white/15 py-1.5 pl-1.5 pr-4 text-sm font-medium text-white backdrop-blur">
+              <img src={kdLogoMark} alt="" className="h-9 w-9 rounded-full object-contain" />
               HR management
             </div>
 
@@ -103,21 +138,13 @@ export default function Login() {
                 and move issues from open to resolved faster.
               </p>
 
+              {/* Module list, not figures: the login page has no data to show before sign-in. */}
               <div className="mt-8 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-white/20 bg-white/15 p-4 backdrop-blur">
-                  <p className="text-sm text-slate-100/90">Open</p>
-                  <p className="mt-1 text-2xl font-bold text-white">128</p>
-                </div>
-
-                <div className="rounded-2xl border border-white/20 bg-white/15 p-4 backdrop-blur">
-                  <p className="text-sm text-slate-100/90">In Progress</p>
-                  <p className="mt-1 text-2xl font-bold text-white">42</p>
-                </div>
-
-                <div className="rounded-2xl border border-white/20 bg-white/15 p-4 backdrop-blur">
-                  <p className="text-sm text-slate-100/90">Resolved</p>
-                  <p className="mt-1 text-2xl font-bold text-white">316</p>
-                </div>
+                {["Recruitment", "Attendance & Leave", "Payroll & Letters"].map((module) => (
+                  <div key={module} className="rounded-2xl border border-white/20 bg-white/15 p-4 backdrop-blur">
+                    <p className="text-sm font-semibold text-white">{module}</p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -126,9 +153,13 @@ export default function Login() {
         {/* Right Side */}
         <div className="flex flex-col justify-center bg-white p-8 lg:p-14">
           <div className="flex items-center gap-3 mb-8">
-            <div className="grid h-12 w-12 place-content-center rounded-2xl bg-linear-to-br from-slate-800 to-teal-600 shadow-lg shadow-teal-600/20">
-              <Ticket className="text-white w-6 h-6" />
-            </div>
+            <img
+              src={kdLogoMark}
+              alt="KD Associates"
+              width="56"
+              height="56"
+              className="h-14 w-14 rounded-full object-contain shadow-md ring-1 ring-slate-200"
+            />
 
             <h2 className="text-2xl font-bold text-slate-800">HR Management</h2>
           </div>
@@ -139,7 +170,34 @@ export default function Login() {
             Sign in to continue managing documents and support workflows
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          {SANDBOX && (
+            <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="sandbox-notice">
+              Local test copy: only the test account printed in the terminal works here, not your own account.
+            </p>
+          )}
+
+          {mustSetUp && (
+            <div className="mt-8 space-y-3">
+              <p className="text-sm text-slate-600">This system requires two-step sign-in. Set it up now, then log in again.</p>
+              <TwoStepSetup onDone={async () => { await clearSession(); setMustSetUp(false); setSecondStep(null); }} />
+            </div>
+          )}
+
+          {!mustSetUp && secondStep && (
+            <form onSubmit={handleCode} className="mt-8 space-y-5">
+              <label className="block text-sm font-semibold text-slate-700">
+                6-digit code from your authenticator app
+                <input inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(e) => setCode(e.target.value)}
+                  className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 text-slate-800 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20" />
+              </label>
+              <button type="submit" disabled={loading} className="w-full disabled:cursor-wait disabled:opacity-70 bg-linear-to-r from-slate-800 to-teal-600 text-white py-4 rounded-2xl font-semibold transition cursor-pointer">
+                {loading ? "Checking..." : "Verify code"}
+              </button>
+              <button type="button" onClick={() => { setSecondStep(null); setCode(""); }} className="text-sm text-teal-700 hover:text-teal-800">Use a different account</button>
+            </form>
+          )}
+
+          {!mustSetUp && !secondStep && <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <div className="relative">
               <Mail className="absolute left-4 top-4 text-slate-400 w-5 h-5" />
               <input
@@ -185,7 +243,7 @@ export default function Login() {
             >
               {loading ? "Signing in..." : "Login"}
             </button>
-          </form>
+          </form>}
 
           <div className="mt-5 text-sm text-slate-500">
             <Link to="/forgot-password" className="text-teal-700 hover:text-teal-800">

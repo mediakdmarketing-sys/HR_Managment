@@ -139,8 +139,11 @@ npm run dev               # http://localhost:5000 (restarts automatically on fil
 | `GOOGLE_APPLICATION_CREDENTIALS` | Alternative to the three variables above: the path to the service-account JSON file, stored **outside** the repository. |
 | `FIREBASE_STORAGE_BUCKET` | Name of the Storage bucket, e.g. `<project-id>.firebasestorage.app` (no `gs://`). Used for recruitment CVs and documents. |
 | `RECRUITMENT_CREDENTIALS_KEY` | Required to save recruitment mailbox passwords (they are encrypted with it). 32 random bytes: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Use one key per environment, keep it secret and backed up, and **restart the server after changing it**. |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Optional. AI CV screening in Recruitment. |
-| `GHL_TOKEN`, `GHL_LOCATION_ID` | Optional. GoHighLevel credentials for candidate SMS. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Optional. AI CV summaries and job matching in Recruitment (Groq). `GROQ_MODEL` defaults to `llama-3.3-70b-versatile`. Without a key, analyses stay Pending and the app says why; no summary is ever generated locally. |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_REMINDER_TEMPLATE` (+ `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_GRAPH_VERSION`) | Optional. Meta WhatsApp Business Cloud API for candidate interview reminders. Requires a verified Meta business, a WhatsApp business number and a Meta-approved template (body parameters, in order: candidate name, job title, date, time, time zone, mode, location). Messages are sent only to candidates with recorded consent, and only after HR turns WhatsApp reminders on. Meta charges per delivered template message. |
+| `WHATSAPP_APP_SECRET`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | Optional. Enables the signed delivery webhook (`/api/webhooks/whatsapp`) that marks WhatsApp reminders Delivered or Failed, and handles STOP replies (consent withdrawal). |
+| `RECRUITMENT_TIMEZONE` | Optional. IANA time zone used for dates and times in interview invitation emails. Defaults to `Asia/Colombo`. |
+| `GHL_TOKEN`, `GHL_LOCATION_ID` | Optional. GoHighLevel (LeadConnector) credentials for candidate SMS (Bulk Send and single SMS). Without both, SMS deliveries are recorded as "Not configured" and nothing is attempted. An SMS accepted by GoHighLevel is recorded as "Sent"; delivery to the handset is not confirmed (no delivery webhook is configured). There is no WhatsApp integration. |
 | `RECRUITMENT_EMAIL_HOST`, `RECRUITMENT_EMAIL_PORT`, `RECRUITMENT_EMAIL_USER`, `RECRUITMENT_EMAIL_PASSWORD` | Optional fallback for the recruitment mailbox. Normally the IMAP/SMTP settings are entered in **Recruitment → Email Settings** and stored encrypted. |
 | `RECRUITMENT_EMAIL_POLL_INTERVAL`, `RECRUITMENT_EMAIL_SINCE_DAYS`, `RECRUITMENT_EMAIL_ENABLED` | Optional. Poll interval in ms (default 60000), how many days back to read (default 2), and `false` to turn polling off. |
 
@@ -167,10 +170,13 @@ npm run dev               # http://localhost:5173
 
 ```bash
 cd server && npm test                  # backend: node:test with in-memory Firestore and fake mail servers
-cd client && node --test test/*.test.js  # frontend unit tests
+cd client && npm run test:unit        # frontend unit tests (node:test, client/test/*.test.js)
 cd client && npm run build             # production build
-cd client && npm test                  # Playwright end-to-end tests (starts the dev server; needs a configured app)
+cd client && npm test                  # Playwright browser tests in client/tests/ (starts the dev server; APIs are stubbed)
+cd client && npm run lint              # ESLint
 ```
+
+`npm run test:unit` skips any Playwright file it finds in `client/test/` and names it in the output. A local live end-to-end file (`client/test/email-integration.test.js`, git-ignored) needs a real signed-in backend and is run only on purpose with `npm run test:e2e:live`; never point it at production.
 
 The backend tests never contact real mail servers, send email or touch real Firestore data. The TLS tests generate a temporary certificate with `openssl` and are skipped if it is not installed.
 

@@ -1,0 +1,14 @@
+import { createRequire } from "node:module";
+import net from "node:net";
+const require = createRequire(process.env.QA_SERVER_DIR + "/package.json");
+const nm = require("nodemailer");
+const t = nm.createTransport({ jsonTransport: true });
+const r1 = await t.sendMail({ from: "a@x.test", to: "someone@else.com", subject: "s", text: "t" }).then(() => "SENT", (e) => "REFUSED:" + e.code);
+const r2 = await t.sendMail({ from: "a@x.test", to: "pavithana@kdmarketinggroup.com, other@else.com", subject: "s", text: "t" }).then(() => "SENT", (e) => "REFUSED:" + e.code);
+const r3 = await t.sendMail({ from: "a@x.test", to: "x@y.com", bcc: "pavithana@kdmarketinggroup.com", subject: "s", text: "t" }).then(() => "SENT", (e) => "REFUSED:" + e.code);
+const p = t.sendMail({ from: "a@x.test", to: "Pavithana@KDMarketingGroup.com", subject: "held?", text: "t" }); 
+await new Promise((r) => setTimeout(r, 100));
+const held = [...globalThis.__qaMail.held.values()].map((h) => h.record.status + ":" + h.record.subject);
+globalThis.__qaMail.held.values().next().value.reject(); await p.catch(() => {});
+const conn = (host, port) => new Promise((res) => { const s = net.connect(port, host); s.on("connect", () => { s.destroy(); res("CONNECTED"); }); s.on("error", (e) => res("BLOCKED:" + e.code)); });
+console.log({ r1, r2, r3, held, others: await conn("example.org", 443), twilio: await conn("api.twilio.com", 443), firebase: await conn("firestore.googleapis.com", 443), smtpWrongPort: await conn("smtp.hostinger.com", 25) });

@@ -2,7 +2,7 @@
  * Identity Documents Service
  * Handles Aadhaar (IN), NIC (LK), Passport identity docs with masking.
  * Files stored in Cloud Storage; metadata + masked number in Firestore `employeeIdentityDocs`.
- * Full number is NOT stored in plaintext — only last-4 digits for masking.
+ * Full numbers are stored encrypted (utils/identityCrypto.js); lists show only the last 4.
  */
 import { firestore } from "../config/firebase.js";
 import {
@@ -12,6 +12,8 @@ import {
   buildIdentityDocPath,
 } from "../utils/storageUtils.js";
 import { logAudit } from "./auditService.js";
+import { UPLOAD_RULES, validateUpload } from "../utils/fileValidation.js";
+import { decryptIdentityNumber, encryptIdentityNumber } from "../utils/identityCrypto.js";
 
 const identityCollection = firestore.collection("employeeIdentityDocs");
 
@@ -24,9 +26,19 @@ export const IDENTITY_DOC_TYPES = {
 export const maskIdentityNumber = (number, type) => {
   const s = String(number || "").trim();
   if (!s) return "";
-  // Always show last 4 chars; mask everything before
-  if (s.length <= 4) return s;
+  // Show the last 4 characters of a longer number; a short one is hidden completely.
+  if (s.length <= 4) return "*".repeat(s.length);
   return "*".repeat(s.length - 4) + s.slice(-4);
+};
+
+const notFound = () => Object.assign(new Error("Identity document not found."), { statusCode: 404 });
+
+// A document id is only accepted together with the employee it belongs to.
+const findOwned = async (docId, employeeId) => {
+  const ref = identityCollection.doc(docId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data().employeeId !== employeeId) throw notFound();
+  return { ref, data: snap.data() };
 };
 
 export const listIdentityDocsService = async (employeeId) => {
@@ -63,35 +75,39 @@ export const addIdentityDocService = async ({
     throw err;
   }
 
+  // The attached scan, when there is one, is checked before anything is stored.
+  const scan = fileBuffer
+    ? validateUpload({ fileName, contentType: fileContentType, base64: fileBuffer.toString("base64") }, UPLOAD_RULES.identityDocument)
+    : null;
+
   const docType = IDENTITY_DOC_TYPES[type] || IDENTITY_DOC_TYPES.OTHER;
   const masked = maskIdentityNumber(fullNumber, type);
+  // Encrypted before anything is stored, so a missing key saves nothing at all.
+  const protectedNumber = encryptIdentityNumber(fullNumber, employeeId);
 
   // Upload image to Cloud Storage if provided
   let storagePath = null;
   let fileDataFallback = null;
-  if (fileBuffer && fileName) {
+  if (scan) {
     const candidatePath = buildIdentityDocPath(employeeId, fileName);
     try {
-      await uploadToStorage(fileBuffer, candidatePath, fileContentType || "application/octet-stream");
+      await uploadToStorage(scan.bytes, candidatePath, scan.contentType);
       storagePath = candidatePath;
     } catch (storageErr) {
       console.warn("Storage upload failed for identity doc, saving fallback:", storageErr.message);
       storagePath = null;
-      fileDataFallback = `data:${fileContentType || "application/octet-stream"};base64,${fileBuffer.toString("base64")}`;
+      fileDataFallback = `data:${scan.contentType};base64,${scan.bytes.toString("base64")}`;
     }
   }
 
-  // Store only masked + last-4; full number stored encrypted in separate field
-  // For this implementation we store a simple hash marker (not full number in plaintext)
   const data = {
     employeeId,
     type: docType.code,
     typeLabel: docType.label,
     maskedNumber: masked,
-    // Store last4 for identity confirmation without full reveal
-    last4: fullNumber.slice(-4),
-    // fullNumber encrypted: in production use KMS; here we store it in a restricted sub-field
-    _fullNumber: fullNumber, // server-only; never sent to client on list
+    // Last 4 for identity confirmation without a full reveal
+    last4: String(fullNumber).length > 4 ? String(fullNumber).slice(-4) : "",
+    _fullNumber: protectedNumber, // encrypted; server-only, never sent in lists
     verificationStatus: "Pending",
     storagePath,
     fileData: fileDataFallback,
@@ -104,36 +120,27 @@ export const addIdentityDocService = async ({
   return { id: ref.id, ...data, _fullNumber: undefined };
 };
 
-export const getFullIdentityNumberService = async (docId, requestedBy) => {
-  const snap = await identityCollection.doc(docId).get();
-  if (!snap.exists) {
-    const err = new Error("Identity document not found.");
-    err.statusCode = 404;
-    throw err;
-  }
-  const data = snap.data();
+export const getFullIdentityNumberService = async (docId, requestedBy, employeeId) => {
+  const { data } = await findOwned(docId, employeeId);
+  const fullNumber = decryptIdentityNumber(data._fullNumber, data.employeeId);
   await logAudit({
     action: "IDENTITY_NUMBER_REVEALED",
     employeeId: data.employeeId,
     performedBy: requestedBy,
     details: { docId, type: data.type },
   });
-  return { fullNumber: data._fullNumber, type: data.type };
+  return { fullNumber, type: data.type };
 };
 
-export const getIdentityDocDownloadUrlService = async (docId) => {
-  const snap = await identityCollection.doc(docId).get();
-  if (!snap.exists) {
-    const err = new Error("Identity document not found.");
-    err.statusCode = 404;
-    throw err;
-  }
-  const { storagePath, fileData } = snap.data();
+export const getIdentityDocDownloadUrlService = async (docId, requestedBy, employeeId) => {
+  const { data } = await findOwned(docId, employeeId);
+  const { storagePath, fileData } = data;
   if (!storagePath && !fileData) {
     const err = new Error("No document file attached.");
     err.statusCode = 404;
     throw err;
   }
+  await logAudit({ action: "IDENTITY_DOC_DOWNLOADED", employeeId: data.employeeId, performedBy: requestedBy, details: { docId, type: data.type } });
   if (storagePath) {
     try {
       const url = await generateSignedUrl(storagePath, 15);
@@ -145,36 +152,23 @@ export const getIdentityDocDownloadUrlService = async (docId) => {
   return fileData;
 };
 
-export const updateIdentityVerificationService = async (docId, verificationStatus, reviewedBy) => {
+export const updateIdentityVerificationService = async (docId, verificationStatus, reviewedBy, employeeId) => {
   const allowed = ["Pending", "Verified", "Rejected"];
   if (!allowed.includes(verificationStatus)) {
     const err = new Error("Invalid verification status.");
     err.statusCode = 400;
     throw err;
   }
-  const ref = identityCollection.doc(docId);
-  const snap = await ref.get();
-  if (!snap.exists) {
-    const err = new Error("Identity document not found.");
-    err.statusCode = 404;
-    throw err;
-  }
+  const { ref, data } = await findOwned(docId, employeeId);
   await ref.update({ verificationStatus, reviewedBy, reviewedAt: new Date().toISOString() });
-  await logAudit({ action: "IDENTITY_DOC_VERIFIED", employeeId: snap.data().employeeId, performedBy: reviewedBy, details: { docId, verificationStatus } });
+  await logAudit({ action: "IDENTITY_DOC_VERIFIED", employeeId: data.employeeId, performedBy: reviewedBy, details: { docId, verificationStatus } });
   return { id: docId, verificationStatus };
 };
 
-export const deleteIdentityDocService = async (docId, performedBy) => {
-  const ref = identityCollection.doc(docId);
-  const snap = await ref.get();
-  if (!snap.exists) {
-    const err = new Error("Identity document not found.");
-    err.statusCode = 404;
-    throw err;
-  }
-  const { storagePath, employeeId } = snap.data();
-  if (storagePath) await deleteFromStorage(storagePath);
+export const deleteIdentityDocService = async (docId, performedBy, employeeId) => {
+  const { ref, data } = await findOwned(docId, employeeId);
+  if (data.storagePath) await deleteFromStorage(data.storagePath);
   await ref.delete();
-  await logAudit({ action: "IDENTITY_DOC_DELETED", employeeId, performedBy, details: { docId } });
+  await logAudit({ action: "IDENTITY_DOC_DELETED", employeeId: data.employeeId, performedBy, details: { docId } });
   return true;
 };

@@ -1,4 +1,5 @@
 node_modules
+.env
 *.env
 !.env.example
 dist
@@ -29,6 +30,7 @@ playwright-report/
 client/README.md
 
 # Local IDE and assistant tooling
+.vscode/
 .claude/
 .kiro/
 
@@ -52,4 +54,24 @@ client/src/assets/vite.svg
 client/src/assets/sampleAttendance.csv
 client/public/favicon.svg
 client/public/icons.svg
-config.bat
+# Production settings for a deployed project (secrets live in Secret Manager or here, never in Git)
+.env.*
+!.env.example
+!/client/.env.production
+.deploy/
+!.env.*.example
+
+# Employee data exports, key files and logs must never be committed (test fixtures excepted)
+*.csv
+!**/test/fixtures/*.csv
+/*.pdf
+/*.zip
+*.pem
+*.p12
+*.pfx
+*.key
+*serviceaccount*.json
+*.log
+.firebase/
+*.backup
+*.patch

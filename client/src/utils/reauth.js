@@ -1,5 +1,6 @@
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { firebaseAuth } from "../config/firebase";
+import { isSecondFactorRequired } from "./mfa";
 
 // Re-checks the signed-in user's password with Firebase. The refreshed ID token carries a new
 // auth_time, which the server requires before revealing or changing an account number.
@@ -11,6 +12,8 @@ export const confirmPassword = async (password) => {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
     await user.getIdToken(true);
   } catch (error) {
+    // The password was right; the account also needs its code (PasswordConfirmDialog asks).
+    if (isSecondFactorRequired(error)) throw error;
     if (["auth/wrong-password", "auth/invalid-credential", "auth/invalid-login-credentials"].includes(error.code)) {
       throw new Error("Incorrect password. Please try again.", { cause: error });
     }
