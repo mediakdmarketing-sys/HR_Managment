@@ -69,7 +69,8 @@ export const extractResumeText = async (bytes, extension) => {
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent();
-    pages.push(content.items.map((item) => item.str || "").join(" "));
+    // Line ends are kept: names and section headings are found line by line.
+    pages.push(content.items.map((item) => `${item.str || ""}${item.hasEOL ? "\n" : " "}`).join(""));
   }
   return pages.join("\n").slice(0, 200_000);
 };

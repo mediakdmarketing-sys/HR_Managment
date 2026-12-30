@@ -68,10 +68,10 @@ router.patch("/:id/disable", managesAccounts, disableUser);
 router.use("/:id/identity", identityDocRoute);
 
 // Personnel Documents
-router.get("/:id/documents", listEmployeeDocuments);
-router.post("/:id/documents", uploadEmployeeDocument);
-router.get("/:id/documents/:docId/download", downloadEmployeeDocument);
-router.delete("/:id/documents/:docId", deleteEmployeeDocument);
+router.get("/:id/documents", editsEmployees, listEmployeeDocuments);
+router.post("/:id/documents", editsEmployees, uploadEmployeeDocument);
+router.get("/:id/documents/:docId/download", editsEmployees, downloadEmployeeDocument);
+router.delete("/:id/documents/:docId", editsEmployees, deleteEmployeeDocument);
 
 // Employee Deletion Management
 router.get("/:id/deletion-impact", getDeletionImpact);

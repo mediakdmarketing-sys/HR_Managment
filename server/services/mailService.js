@@ -294,3 +294,24 @@ export const testSmtpConnection = async (customConfig = {}) => {
     testTransporter.close();
   }
 };
+
+// A new HR user sets their own password from this link; no password is ever sent.
+export const sendHrInviteMail = async ({ to, name, link, loginLink }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
+    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+    to,
+    subject: "Your HR Portal access",
+    text: `Hello ${name || ""},\n\nYou have been given HR access to the HR Portal (${to}).\n\nSet your password here (the link expires in 1 hour):\n${link}\n\nThen sign in at ${loginLink}\nIf the link has expired, choose "Forgot Password?" on that page.\n\n${FROM_NAME}`,
+  });
+};
+
+export const sendHrAccessNoticeMail = async ({ to, name, title, message }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
+    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+    to,
+    subject: `HR Portal: ${title}`,
+    text: `Hello ${name || ""},\n\n${message}\n\nIf you did not expect this, check Settings > Security & Permissions.\n\n${FROM_NAME}`,
+  });
+};

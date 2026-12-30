@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarX, Plus, Upload } from "lucide-react";
+import { CalendarX, Plus, Download } from "lucide-react";
 import EmployeeAvatar from "../EmployeeAvatar";
 import { getAttendanceHistory } from "../../api/attendanceApi";
 import { getLeaveRequests } from "../../api/leaveApi";
@@ -180,7 +180,7 @@ function MonthlyAttendance({ records, employees, employeesError, isLoading, load
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <button type="button" onClick={() => openImport("file")} className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
-                  <Upload size={16} aria-hidden="true" /> Import Attendance
+                  <Download size={16} aria-hidden="true" /> Import Attendance
                 </button>
                 <button type="button" onClick={() => openImport("manual")} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                   <Plus size={16} aria-hidden="true" /> Add Attendance Manually

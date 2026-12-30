@@ -69,6 +69,7 @@ const CLOCKS = [
 test("the two clocks follow New York daylight saving while Sri Lanka stays at UTC+05:30", async ({ page }) => {
   await install(page, { zone: NY, now: CLOCKS[0][0] });
   await page.goto("/dashboard");
+  await page.getByTestId("header-clock").click();
   for (const [now, newYork, line, sriLanka] of CLOCKS) {
     await page.clock.setFixedTime(new Date(now));
     await expect(page.getByTestId(`clock-${NY}`).getByTestId("clock-time")).toHaveText(newYork, { timeout: 20000 });
@@ -93,7 +94,10 @@ test("choosing the other zone moves today, and saved dates and records stay as t
   await expect(page.getByTestId("attendance-today-row")).toContainText("Present");
   await expect(page.getByText("On leave today").locator("..")).toContainText("1");
 
+  await page.getByTestId("header-clock").click();
   await page.getByTestId(`clock-${LK}`).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("header-clock")).toContainText("Sri Lanka time");
   await expect(page.getByText("Jan 1, 2027 (Sri Lanka Time)")).toBeVisible();
   await expect(page.getByTestId("attendance-today-row")).toContainText("Absent");
   await expect(page.getByText("On leave today").locator("..")).toContainText("0");

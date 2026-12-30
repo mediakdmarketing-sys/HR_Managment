@@ -3,7 +3,7 @@
 // AI score badge, and consistent action buttons. All existing functionality preserved.
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { BriefcaseBusiness, CalendarDays, ClipboardCheck, ClipboardPlus, FileText, FileX2, Mail, MessageSquare, Pencil, Phone, Sparkles, UserPlus, UserRound, UserX } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, ClipboardCheck, ClipboardPlus, FileText, FileX2, Mail, MessageSquare, Pencil, Phone, Sparkles, UserPlus, UserRound, UserX, Download } from "lucide-react";
 import StatusBadge from "./ui/StatusBadge";
 import Button from "./ui/Button";
 import StatusSelect from "./ui/StatusSelect";
@@ -234,7 +234,7 @@ const CandidateCard = ({ row, busy, onStatusChange, onEdit }) => {
 export default function CandidatesBoard({
   candidates = [], applications = [], jobs = [], aiResults = [], busy = false,
   query, onQuery, status, onStatus, jobId, onJobId, sort, onSort, onStatusChange, loading = false,
-  onAddCandidate, onCreateApplication, onEdit,
+  onAddCandidate, onImport, onCreateApplication, onEdit,
 }) {
   const allRows = useMemo(() => buildCandidateRows({ candidates, applications, jobs, aiResults }), [candidates, applications, jobs, aiResults]);
   const counts = useMemo(() => candidateStatusCounts(allRows), [allRows]);
@@ -255,6 +255,7 @@ export default function CandidatesBoard({
         actions={
           <>
             <Button icon={UserPlus} onClick={onAddCandidate}>Add candidate</Button>
+            <Button icon={Download} variant="secondary" onClick={onImport}>Import candidates</Button>
             <Button icon={ClipboardPlus} variant="secondary" onClick={onCreateApplication}>Create application</Button>
             <Link to="/recruitment/unassigned" className="action-btn !rounded-xl !px-3 !py-2 !text-sm">
               <UserX size={15} aria-hidden="true" />Unassigned ({unassigned})

@@ -23,6 +23,7 @@ import assessmentAdminRoute from "./routes/assessmentAdmin.route.js";
 import mailboxRoute from "./routes/mailbox.route.js";
 import identityDocRoute from "./routes/identityDoc.route.js";
 import departmentRoute from "./routes/department.route.js";
+import hrAccessRoute from "./routes/hrAccess.route.js";
 import { initializeFirebaseData } from "./database/init.js";
 import { allowedOrigins } from "./config/origins.js";
 import leavePortalRoute from "./routes/leavePortal.route.js";
@@ -109,6 +110,7 @@ app.use("/api/recruitment", recruitmentRoute);
 app.use("/api/work-reports", workReportRoute);
 app.use("/api/mailboxes", mailboxRoute);
 app.use("/api/departments", departmentRoute);
+app.use("/api/hr-access", hrAccessRoute);
 // Identity docs nested under users
 app.use("/api/users/:id/identity", identityDocRoute);
 // Unknown API addresses answer in JSON like every other API response.

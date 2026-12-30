@@ -8,9 +8,9 @@ import {
   FileText,
   Plus,
   Settings2,
-  Upload,
   Users,
   X,
+  Download,
 } from "lucide-react";
 import UserLayout from "../layouts/UserLayout";
 import BackButton from "../components/ui/BackButton";
@@ -560,7 +560,7 @@ function Leave() {
                           }}
                           className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 hover:bg-teal-50"
                         >
-                          <Upload size={17} /> Import Leave CSV
+                          <Download size={17} /> Import Leave CSV
                         </button>
                       </>
                     )}

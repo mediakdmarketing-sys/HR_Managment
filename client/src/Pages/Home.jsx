@@ -1,295 +1,344 @@
+import { useEffect, useState } from "react";
 import {
-  ArrowRight,
-  BellRing,
+  Banknote,
+  Bell,
+  BriefcaseBusiness,
   CalendarCheck,
-  CheckCircle2,
-  Clock3,
+  Check,
+  CircleHelp,
+  ClipboardList,
+  CreditCard,
   FileSignature,
+  FileSpreadsheet,
   IdCardLanyard,
   LayoutDashboard,
+  Link2,
   LockKeyhole,
+  Mail,
   ShieldCheck,
-  UserCheck,
-  Users,
+  Timer,
+  UserRoundSearch,
+  Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import ThemeToggle from "../components/ThemeToggle";
-import logo from "../assets/kd-logo-mark.png";
+import PublicSite from "../components/public/PublicSite";
+import { Curve, Orb } from "../components/public/Shapes";
+import { followPointer, order, settle } from "../components/public/motion";
+import "./Home.css";
+
+// The public front page. It describes only what the application does: no business figures, people or
+// customers are shown, and nothing is requested from the server. The numbers in the illustration
+// count things on this page (modules, pay-run stages, kinds of access).
+
+const sections = [
+  ["home", "Home"],
+  ["features", "Modules"],
+  ["workflow", "Workflow"],
+  ["highlights", "Features"],
+  ["security", "Security"],
+];
 
 const features = [
-  {
-    icon: LayoutDashboard,
-    title: "Role-based dashboards",
-    description: "HR, managers, team leads and employees each see the tools and numbers that matter to them.",
-  },
-  {
-    icon: IdCardLanyard,
-    title: "Employee management",
-    description: "Add, update and deactivate employee records with roles, departments and team leads.",
-  },
-  {
-    icon: CalendarCheck,
-    title: "Leave workflow",
-    description: "Employees request leave with attachments; the right approver reviews it in one click.",
-  },
-  {
-    icon: Clock3,
-    title: "Attendance & work hours",
-    description: "See daily availability, working hours and who is on leave today.",
-  },
-  {
-    icon: FileSignature,
-    title: "Letter templates",
-    description: "Generate offer and service letters with your logo and open them in Google Docs.",
-  },
-  {
-    icon: BellRing,
-    title: "Real-time notifications",
-    description: "Approvers hear about new requests and employees hear about decisions instantly.",
-  },
+  { icon: LayoutDashboard, title: "Dashboard", description: "Headcount, pending approvals and recruitment activity, with New York and Sri Lanka time." },
+  { icon: IdCardLanyard, title: "Employee management", description: "Add or import employees, keep documents and photos, and archive people who leave." },
+  { icon: Timer, title: "Attendance and work hours", description: "Import from Excel or CSV, check every row before saving, and correct records with a history." },
+  { icon: CalendarCheck, title: "Leave management", description: "Approve requests, see paid and unpaid days, use the team calendar and send leave links." },
+  { icon: Banknote, title: "Salary terms", description: "Salary and day rate by effective month, confirmed by HR against signed documents." },
+  { icon: CreditCard, title: "Payroll and payslips", description: "Pay worked out from checked attendance, readiness checks and payslip PDFs." },
+  { icon: FileSignature, title: "Letters and contracts", description: "Offer letters, service letters and contracts as PDF with your letterhead." },
+  { icon: BriefcaseBusiness, title: "Recruitment", description: "Jobs, candidates, applications, screening assessments and interview scheduling." },
+  { icon: Mail, title: "Recruitment email", description: "Company mailboxes, inbox and replies, message templates and bulk send." },
+  { icon: ClipboardList, title: "Monthly work reports", description: "Employees upload through a private link and HR reviews each report." },
+  { icon: Wallet, title: "Expense tracker", description: "Record income and expenses and see the balance for any date range." },
+  { icon: Bell, title: "Notifications", description: "Updates from across the system in one list, with an optional sound." },
 ];
+
+const payRun = [
+  [Timer, "Attendance", "Imported and checked"],
+  [CalendarCheck, "Leave", "Approved as paid or unpaid"],
+  [Banknote, "Salary terms", "Confirmed for the month"],
+  [CreditCard, "Payroll", "Reviewed and saved"],
+  [FileSignature, "Payslip", "Ready to share"],
+];
+
+const rail = [LayoutDashboard, IdCardLanyard, Timer, CalendarCheck, CreditCard, FileSignature, BriefcaseBusiness];
 
 const steps = [
-  ["Sign in", "Every user logs in with their work account and lands on a dashboard for their role."],
-  ["Submit & review", "Requests go straight to the right reviewer — team lead, HR or manager."],
-  ["Stay informed", "Decisions, balances and team availability update across the portal."],
+  [ClipboardList, "Keep records current", "Add employees, import attendance and decide leave requests as they arrive."],
+  [ShieldCheck, "Confirm before paying", "Confirm salary terms, run the readiness check and review each person's month."],
+  [FileSignature, "Share the result", "Produce payslips and, if you wish, ask employees to confirm their salary first."],
 ];
 
-const roles = [
-  ["HR", "Employees, leave, templates and workforce insights"],
-  ["Managers", "Team and HR leave approvals"],
-  ["Team Leads", "Team requests and availability"],
-  ["Employees", "Leave requests, history and profile"],
+const access = [
+  [ShieldCheck, "HR team", "Signs in to manage every module. Accounts can be limited to certain tasks."],
+  [Link2, "Employees", "No account needed. Private links let them request leave, confirm salary, open payslips and upload reports."],
+  [UserRoundSearch, "Candidates", "Apply by email and answer screening assessments through a private link."],
 ];
 
-const PreviewStat = ({ label, value, tone }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-3">
-    <p className="text-[11px] font-medium text-slate-500">{label}</p>
-    <p className={`mt-1 text-xl font-bold ${tone}`}>{value}</p>
-  </div>
-);
+const security = [
+  "Two-step sign-in with an authenticator app",
+  "Password asked again for pay and salary changes",
+  "Change history for payroll, salary, leave and attendance",
+  "Paid payroll is never recalculated",
+  "Sensitive details are stored encrypted",
+  "Uploaded files are checked before they are kept",
+];
 
-const ProductPreview = () => (
-  <div className="relative">
-    <div className="absolute -inset-4 rounded-[2rem] bg-linear-to-br from-teal-500/25 via-transparent to-slate-500/20 blur-2xl" aria-hidden="true" />
-    <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/10">
-      <div className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-4 py-3">
-        <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
-        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-        <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-        <span className="ml-3 text-xs font-medium text-slate-400">HR Dashboard</span>
-      </div>
-      <div className="space-y-4 p-5">
-        <div className="rounded-2xl bg-linear-to-r from-slate-900 to-teal-700 p-4 text-white">
-          <p className="text-[11px] font-medium text-teal-200">HR operations</p>
-          <p className="mt-1 text-lg font-bold">Good morning, Meena</p>
-          <p className="text-xs text-slate-200">Here is your workforce overview for today.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <PreviewStat label="Headcount" value="18" tone="text-slate-800" />
-          <PreviewStat label="Active" value="17" tone="text-emerald-700" />
-          <PreviewStat label="On leave" value="2" tone="text-blue-700" />
-          <PreviewStat label="Pending" value="3" tone="text-amber-700" />
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white">
-          {[
-            ["Arun Prakash", "Personal Leave · 3 days", "Pending", "bg-amber-100 text-amber-700"],
-            ["Madhan", "Cultural holiday · 1 day", "Approved", "bg-emerald-100 text-emerald-700"],
-            ["Gokul", "Personal Leave · 2 days", "Approved", "bg-emerald-100 text-emerald-700"],
-          ].map(([name, detail, status, tone]) => (
-            <div key={name} className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0">
-              <div className="flex items-center gap-3">
-                <div className="grid h-8 w-8 place-content-center rounded-full bg-teal-50 text-xs font-bold text-teal-700">
-                  {name.charAt(0)}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-700">{name}</p>
-                  <p className="text-[11px] text-slate-500">{detail}</p>
-                </div>
-              </div>
-              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone}`}>{status}</span>
+const headline = ["People,", "pay", "and", "hiring", "in", "one", "place"];
+
+function CountUp({ to, motion }) {
+  const [value, setValue] = useState(0);
+  useEffect(() => {
+    if (!motion) return undefined;
+    let frame;
+    let start;
+    const step = (now) => {
+      start ??= now + 600;
+      const done = Math.min(Math.max((now - start) / 1400, 0), 1);
+      setValue(Math.round(to * (1 - (1 - done) ** 3)));
+      if (done < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [to, motion]);
+  return motion ? value : to;
+}
+
+function PayRunPreview({ motion }) {
+  return (
+    <figure className="preview enter" style={order(5)}>
+      <div className="tilt" onPointerMove={followPointer} onPointerLeave={settle}>
+        <div className="window">
+          <div className="window-bar" aria-hidden="true">
+            <i /><i /><i />
+            <span className="address" />
+            <span className="live" />
+          </div>
+          <div className="flex">
+            <div className="rail" aria-hidden="true">
+              {rail.map((Icon, index) => (
+                <span key={index} style={order(index)}><Icon size={16} /></span>
+              ))}
             </div>
-          ))}
+            <div className="min-w-0 flex-1 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="ink text-sm font-bold">Monthly pay run</p>
+                  <p className="muted text-xs">From attendance to payslip</p>
+                </div>
+                <svg className="progress" viewBox="0 0 40 40" aria-hidden="true">
+                  <circle cx="20" cy="20" r="16" />
+                  <circle cx="20" cy="20" r="16" className="progress-value" pathLength="100" />
+                </svg>
+              </div>
+              <dl className="stats">
+                {[[features.length, "modules"], [payRun.length, "pay stages"], [access.length, "access types"]].map(([to, label], index) => (
+                  <div key={label} style={order(index)}>
+                    <dt>{label}</dt>
+                    <dd><CountUp to={to} motion={motion} /></dd>
+                  </div>
+                ))}
+              </dl>
+              <ol className="run">
+                {payRun.map(([Icon, title, detail], index) => (
+                  <li key={title} style={order(index)}>
+                    <span className="run-icon"><Icon size={16} aria-hidden="true" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="ink block text-[0.8rem] font-semibold leading-tight">{title}</span>
+                      <span className="muted block truncate text-[0.7rem]">{detail}</span>
+                    </span>
+                    <span className="tick" aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
+                  </li>
+                ))}
+              </ol>
+              <svg className="pulse-line" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true">
+                <path pathLength="100" d="M0 30 C20 30 28 12 48 14 S80 34 104 28 S138 6 164 12 S196 32 222 24 S262 4 300 8" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div className="float float-import" aria-hidden="true">
+          <span className="float-icon"><FileSpreadsheet size={16} /></span>
+          <span>Attendance import<span className="bar"><i /></span></span>
+        </div>
+        <div className="float float-leave" aria-hidden="true">
+          <span className="float-icon float-ok"><Check size={16} strokeWidth={3} /></span>
+          <span>Leave request<small>Approved</small></span>
+        </div>
+        <div className="float float-link" aria-hidden="true">
+          <span className="float-icon"><Link2 size={16} /></span>
+          <span>Private leave links</span>
+        </div>
+        <div className="float float-lock" aria-hidden="true">
+          <span className="float-icon"><LockKeyhole size={16} /></span>
+          <span>Two-step sign-in<span className="code">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={order(i)} />)}</span></span>
         </div>
       </div>
-    </div>
-    <div className="absolute -bottom-12 -left-6 hidden items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 pr-5 shadow-xl sm:flex">
-      <div className="grid h-10 w-10 place-content-center rounded-xl bg-emerald-50 text-emerald-700">
-        <CheckCircle2 size={20} />
-      </div>
-      <div>
-        <p className="text-sm font-semibold text-slate-800">Leave approved</p>
-        <p className="text-xs text-slate-500">Notification sent just now</p>
-      </div>
-    </div>
+    </figure>
+  );
+}
+
+const highlights = [
+  ["links", "Private links, no extra accounts", "Employees request leave, confirm salary, open payslips and upload reports from a link made for them."],
+  ["ready", "A readiness check before pay", "Payroll shows what is still missing for each person before anything is saved."],
+  ["history", "A history of every change", "Corrections to attendance, leave, salary and payroll keep who changed what, and why."],
+  ["letters", "Letters ready as PDF", "Offer letters, service letters and contracts carry your letterhead and signature."],
+];
+
+// A small moving picture for each highlight.
+const Art = ({ kind }) => (
+  <div className={`art art-${kind}`} aria-hidden="true">
+    {kind === "links" && <><span className="art-key"><Link2 size={22} /></span><i /><i /><i /></>}
+    {kind === "ready" && [0, 1, 2].map((row) => <b key={row} style={order(row)}><Check size={11} strokeWidth={4} /><i /></b>)}
+    {kind === "history" && [0, 1, 2, 3].map((dot) => <b key={dot} style={order(dot)}><i /></b>)}
+    {kind === "letters" && <><span className="sheet" /><span className="sheet" /><span className="sheet sheet-top"><i /><i /><i /><FileSignature size={20} /></span></>}
   </div>
 );
 
 function Home() {
   return (
-    <main className="app-bg min-h-screen bg-slate-100 text-slate-800">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3">
-            <img src={logo} alt="KD Marketing Group" className="h-10 w-10 rounded-full object-contain shadow-sm ring-1 ring-slate-200" />
-            <div>
-              <p className="text-lg font-bold leading-tight text-slate-800">HRMS</p>
-              <p className="text-xs text-slate-500">KD Marketing Group</p>
-            </div>
-          </Link>
-          <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a href="#features" className="transition hover:text-teal-700">Features</a>
-            <a href="#how-it-works" className="transition hover:text-teal-700">How it works</a>
-            <a href="#roles" className="transition hover:text-teal-700">Roles</a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <ThemeToggle className="p-2.5" />
-            <Link
-              to="/login"
-              className="rounded-xl bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700"
-            >
-              Login
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-40 right-0 h-96 w-96 rounded-full bg-teal-500/15 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -left-32 top-40 h-80 w-80 rounded-full bg-slate-500/10 blur-3xl" aria-hidden="true" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
-              <ShieldCheck size={14} />
-              Secure, role-based HR portal
-            </span>
-            <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight text-slate-900 sm:text-5xl lg:text-[3.4rem]">
-              People operations,{" "}
-              <span className="bg-linear-to-r from-teal-600 to-emerald-500 bg-clip-text text-transparent">
-                simplified
-              </span>{" "}
-              for every team.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
-              One workspace for employee records, leave approvals, attendance and HR letters —
-              with dashboards tailored to each role in your organisation.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3.5 font-semibold text-white shadow-lg shadow-teal-700/25 transition hover:bg-teal-800"
-              >
-                Login to your workspace
-                <ArrowRight size={18} />
-              </Link>
-              <a
-                href="#features"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3.5 font-semibold text-slate-700 transition hover:border-teal-200 hover:text-teal-700"
-              >
-                Explore features
-              </a>
-            </div>
-            <div className="mt-10 flex flex-wrap gap-x-8 gap-y-3 text-sm text-slate-500">
-              {["Role-based access", "Instant notifications", "Google Docs letters"].map((item) => (
-                <span key={item} className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="text-teal-600" size={16} />
-                  {item}
-                </span>
-              ))}
-            </div>
-          </div>
-          <ProductPreview />
-        </div>
-      </section>
-
-      <section id="features" className="scroll-mt-20 border-y border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider text-teal-700">Features</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              Everything HR needs, in one place
-            </h2>
-            <p className="mt-4 text-slate-600">
-              Built around the everyday work of HR teams, approvers and employees.
-            </p>
-          </div>
-          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map(({ icon: Icon, title, description }) => (
-              <div
-                key={title}
-                className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg hover:shadow-teal-900/5"
-              >
-                <div className="grid h-12 w-12 place-content-center rounded-xl bg-teal-50 text-teal-700 transition group-hover:bg-teal-700 group-hover:text-white">
-                  <Icon size={22} />
+    <PublicSite className="home" sections={sections}>
+      {(motion) => (
+        <>
+          <section id="home" className="hero night stage-navy" data-night data-rest>
+            <Orb tone="teal" size="clamp(8rem, 16vw, 15rem)" style={{ right: "-5%", top: "4%" }} depth={0.4} />
+            <Orb tone="navy" size="clamp(6rem, 11vw, 10rem)" style={{ left: "-4%", bottom: "10%" }} depth={0.8} delay={-3} />
+            <div className="wrap lift grid items-center gap-16 py-14 sm:py-20 lg:grid-cols-[1fr_1.05fr] lg:gap-12 lg:pb-28 lg:pt-20">
+              <div>
+                <p className="enter badge" style={order(0)}>HR management and recruitment</p>
+                <h1 className="ink display headline" aria-label={headline.join(" ")}>
+                  {headline.map((word, index) => (
+                    <span key={word} aria-hidden="true">
+                      <span className={`word ${index > 4 ? "word-accent" : ""}`} style={order(index)}>{word}</span>{" "}
+                    </span>
+                  ))}
+                </h1>
+                <p className="enter muted mt-6 max-w-xl text-lg leading-8" style={order(3)}>
+                  HRMS gives the KD Marketing Group HR team one workspace for employee records, attendance, leave,
+                  payroll, letters and recruitment, from the first application to the monthly payslip.
+                </p>
+                <div className="enter mt-9 flex flex-wrap items-center gap-4" style={order(4)}>
+                  <Link to="/login" className="btn btn-primary"><LockKeyhole size={18} aria-hidden="true" />Login</Link>
+                  <Link to="/help" className="btn btn-glass"><CircleHelp size={18} aria-hidden="true" />Help</Link>
                 </div>
-                <h3 className="mt-5 text-lg font-bold text-slate-900">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div className="max-w-2xl">
-          <p className="text-sm font-semibold uppercase tracking-wider text-teal-700">How it works</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            From request to decision in minutes
-          </h2>
-        </div>
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {steps.map(([title, description], index) => (
-            <div key={title} className="relative rounded-2xl border border-slate-200 bg-white p-6">
-              <span className="text-5xl font-bold text-teal-600/20">0{index + 1}</span>
-              <h3 className="mt-2 text-lg font-bold text-slate-900">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
+              <PayRunPreview motion={motion} />
             </div>
-          ))}
-        </div>
-      </section>
+            <Curve />
+          </section>
 
-      <section id="roles" className="scroll-mt-20 px-4 pb-20 sm:px-6">
-        <div className="mx-auto grid max-w-6xl gap-10 overflow-hidden rounded-3xl bg-linear-to-br from-slate-900 via-slate-800 to-teal-800 p-8 text-white shadow-xl sm:p-12 lg:grid-cols-2">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-teal-300">Built for every role</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight">The right access for the right people</h2>
-            <p className="mt-4 text-slate-300">
-              Pages, data and approvals are protected by role, so each person only sees what they
-              need — and nobody can approve their own requests.
-            </p>
-            <Link
-              to="/login"
-              className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#ffffff] px-6 py-3 font-semibold text-[#0f172a] transition hover:bg-[#f0fdfa]"
-            >
-              <LockKeyhole size={18} />
-              Sign in securely
-            </Link>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {roles.map(([role, description], index) => {
-              const Icon = [ShieldCheck, Users, UserCheck, IdCardLanyard][index];
-              return (
-                <div key={role} className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur">
-                  <Icon className="text-teal-300" size={22} />
-                  <p className="mt-3 font-semibold">{role}</p>
-                  <p className="mt-1 text-sm text-slate-300">{description}</p>
+          <section id="features" className="modules" data-rest>
+            <div className="wrap lift band">
+              <div data-reveal className="mx-auto max-w-3xl text-center">
+                <h2 className="ink display title">Everything HR works on, connected</h2>
+                <p className="muted lead">Each module works from the same employee records.</p>
+              </div>
+              <ul className="band-body grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {features.map(({ icon: Icon, title, description }, index) => (
+                  <li key={title} data-reveal style={order(index % 4)}>
+                    <article className="module" onPointerMove={followPointer} onPointerLeave={settle}>
+                      <span className="bubble" style={order(index % 5)}><Icon size={22} aria-hidden="true" /></span>
+                      <h3 className="ink mt-5 text-base font-bold">{title}</h3>
+                      <p className="muted mt-2 text-sm leading-6">{description}</p>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          <section id="workflow" className="flow" data-rest>
+            <div className="wrap lift band">
+              <div data-reveal className="mx-auto max-w-3xl text-center">
+                <h2 className="ink display title">A clear path to each pay day</h2>
+                <p className="muted lead">Three stages, in the same order every month.</p>
+              </div>
+              <ol className="timeline band-body grid gap-6 md:grid-cols-3" data-reveal>
+                {steps.map(([Icon, title, description], index) => (
+                  <li key={title} style={order(index)}>
+                    <span className="node" aria-hidden="true"><Icon size={22} /></span>
+                    <div className="step">
+                      <span className="step-number" aria-hidden="true">{index + 1}</span>
+                      <h3 className="ink text-lg font-bold">{title}</h3>
+                      <p className="muted mt-2 leading-7">{description}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          <section id="highlights" className="highlights" data-rest>
+            <div className="wrap lift band">
+              <div data-reveal className="mx-auto max-w-3xl text-center">
+                <h2 className="ink display title">Built for careful HR work</h2>
+                <p className="muted lead">The details that keep records and pay correct.</p>
+              </div>
+              <ul className="band-body grid gap-5 md:grid-cols-2">
+                {highlights.map(([kind, title, text], index) => (
+                  <li key={kind} data-reveal style={order(index % 2)}>
+                    <article className="glass" onPointerMove={followPointer} onPointerLeave={settle}>
+                      <Art kind={kind} />
+                      <div>
+                        <h3 className="ink text-lg font-bold">{title}</h3>
+                        <p className="muted mt-2 text-sm leading-6">{text}</p>
+                      </div>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          <section id="security" className="vault-section" data-rest>
+            <div className="wrap lift band">
+              <div className="vault night" data-reveal data-night>
+                <div className="vault-body">
+                  <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+                    <div className="max-w-2xl">
+                      <h2 className="ink display title">The right access for the right people</h2>
+                      <p className="muted mt-4 text-lg leading-8">Only HR signs in. Everyone else sees just the page their private link opens.</p>
+                    </div>
+                    <div className="safe" aria-hidden="true">
+                      <span className="ring ring-1" /><span className="ring ring-2" /><span className="ring ring-3" />
+                      <span className="core"><LockKeyhole size={34} /><span className="scan" /></span>
+                      <span className="satellite"><i><ShieldCheck size={16} /></i></span>
+                      <span className="satellite satellite-2"><i><Link2 size={15} /></i></span>
+                    </div>
+                  </div>
+                  <ul className="mt-10 grid gap-4 md:grid-cols-3">
+                    {access.map(([Icon, who, description], index) => (
+                      <li key={who} className="vault-card" style={order(index)}>
+                        <Icon size={24} aria-hidden="true" />
+                        <h3 className="ink mt-4 font-bold">{who}</h3>
+                        <p className="muted mt-2 text-sm leading-6">{description}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  <h3 className="ink mt-12 text-lg font-bold">Care for sensitive records</h3>
+                  <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {security.map((item, index) => (
+                      <li key={item} className="vault-check ink flex items-start gap-3 text-sm leading-6" style={order(index)}>
+                        <Check size={18} strokeWidth={2.5} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+              </div>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-7 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span className="flex items-center gap-2">
-            <img src={logo} alt="" className="h-6 w-6 rounded-full object-contain" />
-            HRMS · KD Marketing Group
-          </span>
-          <span>© {new Date().getFullYear()} Employee and HR management portal</span>
-        </div>
-      </footer>
-    </main>
+              <div className="help-call" data-reveal>
+                <div className="relative max-w-xl">
+                  <h2 className="ink display text-2xl sm:text-3xl">Not sure how to do something?</h2>
+                  <p className="muted mt-2 leading-7">The Help Centre has step-by-step instructions with pictures. No sign-in needed.</p>
+                </div>
+                <Link to="/help" className="btn btn-primary"><CircleHelp size={18} aria-hidden="true" />Need Help? Visit Help Centre</Link>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+    </PublicSite>
   );
 }
 

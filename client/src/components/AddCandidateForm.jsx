@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { UserPlus } from "lucide-react";
-import { createRecruitmentRow, uploadCandidateCv } from "../api/recruitmentApi";
+import { readCvDetails } from "../api/recruitmentApi";
+import { saveCandidate } from "../utils/candidateSave";
 import { CV_ACCEPT, cvFileProblem, readFileAsBase64 } from "../utils/cvUpload";
 import Button from "./ui/Button";
 
@@ -23,14 +24,27 @@ const AddCandidateForm = ({ jobs = [], onCreated }) => {
   const [progress, setProgress] = useState(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null); // { tone, text, candidateId }
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState("");
   const openJobs = jobs.filter((job) => (job.status || "Open") === "Open");
   const set = (key) => (event) => setForm((value) => ({ ...value, [key]: event.target.value }));
 
-  const chooseFile = (event) => {
+  const chooseFile = async (event) => {
     const chosen = event.target.files?.[0] || null;
     const problem = chosen ? cvFileProblem(chosen) : "";
     setFile(problem ? null : chosen);
     setFileError(problem || "");
+    setReadNote("");
+    if (!chosen || problem) return;
+    setReading(true);
+    try {
+      const details = (await readCvDetails({ fileName: chosen.name, contentType: chosen.type || "application/octet-stream", base64: await readFileAsBase64(chosen) })).data.data;
+      // Only empty boxes are filled: what HR has typed stays.
+      setForm((value) => ({ ...value, name: value.name || details.name || "", email: value.email || details.email || "", phone: value.phone || details.phone || "" }));
+      setReadNote(details.message || (details.name || details.email || details.phone ? "Filled in from the CV. Please check before adding." : "No contact details were found in this CV."));
+    } catch (error) {
+      setReadNote(errorOf(error, "The CV could not be read. Type the details by hand."));
+    } finally { setReading(false); }
   };
 
   const submit = async (event) => {
@@ -46,35 +60,16 @@ const AddCandidateForm = ({ jobs = [], onCreated }) => {
     }
     setBusy(true);
     setOutcome(null);
-    let candidate;
+    let saved;
     try {
-      candidate = (await createRecruitmentRow("recruitmentCandidates", {
-        name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), status: "New", source: "Manual",
-      })).data.data;
+      saved = await saveCandidate({ ...form, file, onProgress: setProgress });
     } catch (error) {
       setBusy(false);
       return setOutcome({ tone: "error", text: `The candidate was not added: ${errorOf(error, "please try again")}` });
-    }
-    const notes = [];
-    let applicationId = null;
-    if (form.jobId) {
-      try {
-        applicationId = (await createRecruitmentRow("recruitmentApplications", { candidateId: candidate.id, jobId: form.jobId, status: "Pending", source: "Manual" })).data.data.id;
-      } catch (error) {
-        notes.push(`the application was not created (${errorOf(error, "error")}); assign the job from the candidate's page`);
-      }
-    }
-    if (file) {
-      try {
-        setProgress(0);
-        const base64 = await readFileAsBase64(file);
-        const result = (await uploadCandidateCv({ fileName: file.name, contentType: file.type || "application/octet-stream", base64, candidateId: candidate.id, applicationId }, setProgress)).data.data;
-        if (result.extractionMessage) notes.push(result.extractionMessage);
-      } catch (error) {
-        notes.push(`the CV was not uploaded (${errorOf(error, "upload failed")}); add it from the candidate's page`);
-      } finally { setProgress(null); }
-    }
+    } finally { setProgress(null); }
+    const { candidate, applicationId, notes } = saved;
     setBusy(false);
+    setReadNote("");
     setForm(EMPTY);
     setFile(null);
     event.target.reset?.();
@@ -91,6 +86,13 @@ const AddCandidateForm = ({ jobs = [], onCreated }) => {
   const tone = { error: "bg-red-50 text-red-700", warning: "bg-amber-50 text-amber-800", success: "bg-emerald-50 text-emerald-800" };
   return (
     <form className="space-y-3" onSubmit={submit} aria-label="Add candidate" noValidate>
+      <div>
+        <label htmlFor={fileId} className="mb-1 block text-xs font-semibold text-slate-500">CV (optional: PDF, DOC or DOCX, up to 5 MB)</label>
+        <input id={fileId} type="file" accept={CV_ACCEPT} onChange={chooseFile} className="max-w-full text-sm text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold" />
+        {fileError && <p role="alert" className="mt-1 text-xs text-red-700">{fileError}</p>}
+        {reading && <p role="status" className="mt-1 text-xs text-slate-500">Reading the CV…</p>}
+        {readNote && <p role="status" className="mt-1 text-xs text-teal-700">{readNote}</p>}
+      </div>
       <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">Name</span>
         <input value={form.name} onChange={set("name")} maxLength={120} className={inputClass} required />
       </label>
@@ -106,17 +108,12 @@ const AddCandidateForm = ({ jobs = [], onCreated }) => {
           {openJobs.map((job) => <option key={job.id} value={job.id}>{job.title}</option>)}
         </select>
       </label>
-      <div>
-        <label htmlFor={fileId} className="mb-1 block text-xs font-semibold text-slate-500">CV (optional: PDF, DOC or DOCX, up to 5 MB)</label>
-        <input id={fileId} type="file" accept={CV_ACCEPT} onChange={chooseFile} className="max-w-full text-sm text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold" />
-        {fileError && <p role="alert" className="mt-1 text-xs text-red-700">{fileError}</p>}
-      </div>
       {progress !== null && (
         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="CV upload progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full bg-teal-600 transition-all" style={{ width: `${progress}%` }} />
         </div>
       )}
-      <Button type="submit" icon={UserPlus} loading={busy} disabled={busy || !form.name.trim() || Boolean(fileError)}>Add candidate</Button>
+      <Button type="submit" icon={UserPlus} loading={busy} disabled={busy || reading || !form.name.trim() || Boolean(fileError)}>Add candidate</Button>
       {outcome && (
         <p role={outcome.tone === "error" ? "alert" : "status"} data-testid="add-candidate-outcome" className={`rounded-lg p-3 text-xs ${tone[outcome.tone]}`}>
           {outcome.text}{" "}

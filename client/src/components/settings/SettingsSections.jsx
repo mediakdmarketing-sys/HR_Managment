@@ -1,7 +1,7 @@
 // What each settings category shows. Existing settings components are reused as they are, so
 // there is one place where each setting is stored and edited.
 import { useEffect, useState } from "react";
-import { BellRing, Building2, CalendarClock, ClipboardList, FileSignature, KeyRound, ListChecks, Moon, ShieldCheck, Sparkles, Sun, Upload, UserRound, Users, Zap } from "lucide-react";
+import { BellRing, Building2, CalendarClock, ClipboardList, FileSignature, KeyRound, ListChecks, Moon, ShieldCheck, Sparkles, Sun, UserRound, Users, Zap, Download } from "lucide-react";
 import { getRecruitmentStatus } from "../../api/recruitmentApi";
 import { getEmployeeOptions } from "../../api/userApi";
 import ChangePasswordDialog from "../ChangePasswordDialog";
@@ -15,6 +15,7 @@ import { useTheme } from "../../utils/theme";
 import { Group, LinkRow, Row, State } from "./SettingsParts";
 import InterviewSchedulingSettings from "./InterviewSchedulingSettings";
 import DepartmentSettings from "./DepartmentSettings";
+import HrAccessSection from "./HrAccessSection";
 import NotificationSoundSetting from "./NotificationSoundSetting";
 import TimeZoneSetting from "./TimeZoneSetting";
 import { Loading } from "../ui/Loader";
@@ -70,6 +71,7 @@ const Security = () => {
         <Row icon={ShieldCheck} title="Sensitive details" description="Bank account numbers stay hidden until you re-enter your password." />
         <LinkRow to="/employees" icon={UserRound} title="Roles and status" description="Change an employee's role or status in Employee Management." />
       </Group>
+      <HrAccessSection />
       {changing && <ChangePasswordDialog onClose={() => setChanging(false)} />}
     </>
   );
@@ -81,7 +83,7 @@ const Employees = () => {
     <>
       <Group title="Manage">
         <LinkRow to="/employees" icon={Users} title="Employee directory" description="Add, edit and export employees." />
-        <LinkRow to="/employees" icon={Upload} title="Import employees" description="Use the Import button in Employee Management (CSV or Excel)." />
+        <LinkRow to="/employees" icon={Download} title="Import employees" description="Use the Import button in Employee Management (CSV or Excel)." />
         <LinkRow to="/settings/departments" icon={Building2} title="Departments" description="Add, rename and review the departments used on employee and job forms." />
       </Group>
       <Loaded state={options}>

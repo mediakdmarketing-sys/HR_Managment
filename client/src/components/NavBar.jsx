@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
+import HeaderClock from "./HeaderClock";
 import ThemeToggle from "./ThemeToggle";
 
 const NavBar = ({ notifications = [] }) => {
@@ -8,6 +9,7 @@ const NavBar = ({ notifications = [] }) => {
 
   return (
     <header className="app-bg sticky top-0 z-30 -mx-6 flex items-center justify-end gap-2 bg-slate-100 px-6 py-3">
+      <HeaderClock />
       <ThemeToggle />
       <button
         type="button"

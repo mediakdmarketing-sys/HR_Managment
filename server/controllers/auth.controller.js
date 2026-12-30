@@ -4,6 +4,7 @@ import { isActiveHrRecord } from "../utils/employeeDirectory.js";
 import { isTransientAuthError } from "../middleware/authMiddlewareFactory.js";
 import { isAllowedSignIn } from "../utils/signInProvider.js";
 import { SECOND_FACTOR_MESSAGE, secondFactorMissing } from "../utils/secondFactor.js";
+import { hrAccess } from "../services/hrAccess.js";
 import { isSupportedTimeZone } from "../utils/officialTime.js";
 import { TIME_ZONE_PREFERENCE_FIELD, timeZonePreferenceOf } from "../utils/timeZonePreference.js";
 
@@ -44,6 +45,11 @@ export const login = async (req, res) => {
     }
     const user = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
     if (secondFactorMissing(decoded)) return res.status(403).json({ success: false, code: "MFA_REQUIRED", message: SECOND_FACTOR_MESSAGE });
+
+    // Tells the other HR users the first time a newly added person gets in; never blocks the sign-in.
+    if (user.hrFirstSignInNoticePending === true) {
+      await hrAccess.noticeFirstSignIn(user).catch((failure) => console.error("First sign-in notice failed:", failure.code || "error"));
+    }
 
     success(res, "Login successful", {
       user: {

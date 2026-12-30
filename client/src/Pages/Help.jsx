@@ -8,7 +8,11 @@ import {
   FileSignature, FolderOutput, IdCardLanyard, LayoutDashboard, Search, Settings, Sparkles, Timer, Wallet,
 } from "lucide-react";
 import UserLayout from "../layouts/UserLayout";
-import PageHeader from "../components/ui/PageHeader";
+import PublicSite from "../components/public/PublicSite";
+import { Curve, Orb } from "../components/public/Shapes";
+import { followPointer, order, settle } from "../components/public/motion";
+import "./Help.css";
+import { isLoggedIn } from "../utils/auth";
 import Modal from "../components/ui/Modal";
 import { EmptyState } from "../components/ui/Kit";
 import { findTopic, HELP_MODULES, HELP_TOPICS, POPULAR, searchTopics } from "../help/helpContent";
@@ -17,7 +21,7 @@ const ICONS = {
   start: Sparkles, dashboard: LayoutDashboard, recruitment: BriefcaseBusiness, employees: IdCardLanyard, "work-reports": ClipboardList,
   attendance: Timer, leave: FolderOutput, salary: Banknote, payroll: CreditCard, letters: FileSignature, expenses: Wallet, notifications: Bell, settings: Settings,
 };
-const card = "rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70";
+const card = "hc-panel rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/70";
 const focusRing = "focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500";
 
 const Heading = ({ children }) => <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-wide text-slate-500">{children}</h3>;
@@ -61,13 +65,13 @@ function Task({ task, startsOpen }) {
   );
 }
 
-function Topic({ topic, onOpen, previous, next }) {
+function Topic({ topic, onOpen, previous, next, signedIn }) {
   const [zoomed, setZoomed] = useState(false);
   return (
     <article data-testid={`help-${topic.id}`} className={`${card} min-w-0 p-5 sm:p-6`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="text-xl font-bold text-slate-800">{topic.title}</h2>
-        {topic.path && <Link to={topic.path} className="action-btn">Open this page<ArrowRight size={14} aria-hidden="true" /></Link>}
+        {signedIn && topic.path && <Link to={topic.path} className="action-btn">Open this page<ArrowRight size={14} aria-hidden="true" /></Link>}
       </div>
       <p className="mt-1 text-base leading-relaxed text-slate-600">{topic.purpose}</p>
 
@@ -173,11 +177,11 @@ function Topic({ topic, onOpen, previous, next }) {
   );
 }
 
-function ModuleCard({ module, onOpen }) {
+function ModuleCard({ module, onOpen, index }) {
   const Icon = ICONS[module.id];
   return (
-    <button type="button" data-testid={`help-module-${module.id}`} onClick={() => onOpen(module.topics[0].id)} className={`${card} group flex items-start gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md hover:ring-teal-400 ${focusRing}`}>
-      <span className="grid h-11 w-11 shrink-0 place-content-center rounded-xl bg-teal-700 text-white"><Icon size={22} aria-hidden="true" /></span>
+    <button type="button" data-testid={`help-module-${module.id}`} onClick={() => onOpen(module.topics[0].id)} style={order(index)} onPointerMove={followPointer} onPointerLeave={settle} className={`hc-card group flex items-start gap-4 p-5 text-left ${focusRing}`}>
+      <span className="hc-icon"><Icon size={22} aria-hidden="true" /></span>
       <span className="min-w-0">
         <span className="block text-base font-bold text-slate-800">{module.title}</span>
         <span className="mt-0.5 block text-sm text-slate-600">{module.summary}</span>
@@ -188,6 +192,7 @@ function ModuleCard({ module, onOpen }) {
 }
 
 export default function Help() {
+  const signedIn = isLoggedIn();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const topic = findTopic(params.get("topic"));
@@ -201,15 +206,26 @@ export default function Help() {
   const module = topic && HELP_MODULES.find((item) => item.id === topic.moduleId);
   const at = topic ? HELP_TOPICS.findIndex((item) => item.id === topic.id) : -1;
 
-  return (
-    <UserLayout>
-      <div className="space-y-5">
-        <PageHeader title="Help" description="Pick a part of the HRMS, or search for what you want to do." />
-        <label className="relative block max-w-2xl">
+  const hero = (
+    <section className="help-hero" data-night data-rest>
+      <Orb tone="teal" size="9rem" style={{ right: "-2.5rem", top: "-2.5rem" }} depth={0.35} />
+      <Orb tone="navy" size="6rem" style={{ left: "-2rem", bottom: "1rem" }} depth={0.8} delay={-3} />
+      <div className="help-hero-body">
+        <h1 className="help-title">Help</h1>
+        <p className="help-lead">{signedIn ? "Pick a part of the HRMS, or search for what you want to do." : "Help for the HR team. Pick a part of the HRMS, or search. Using the pages it describes needs an HR sign-in."}</p>
+        <label className="help-search">
           <span className="sr-only">Search the guide</span>
-          <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search, for example “payslip” or “leave link”" className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-11 pr-3 text-base outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100" />
+          <Search size={18} className="help-search-icon" aria-hidden="true" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search, for example “payslip” or “leave link”" />
         </label>
+        {signedIn && <Link to="/dashboard" className="help-back"><ArrowLeft size={15} aria-hidden="true" />Back to Dashboard</Link>}
+      </div>
+      {!signedIn && <Curve />}
+    </section>
+  );
+
+  const content = (
+      <div className="space-y-6">
         <p className="sr-only" role="status">{query.trim() ? `${results.length} topics found` : ""}</p>
 
         {query.trim() ? (
@@ -229,8 +245,7 @@ export default function Help() {
         ) : !topic ? (
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="help-modules">
-              {HELP_MODULES.filter((item) => !item.start).map((item) => <ModuleCard key={item.id} module={item} onOpen={open} />)}
-              {HELP_MODULES.filter((item) => item.start).map((item) => <ModuleCard key={item.id} module={item} onOpen={open} />)}
+              {[...HELP_MODULES.filter((item) => !item.start), ...HELP_MODULES.filter((item) => item.start)].map((item, index) => <ModuleCard key={item.id} module={item} index={index} onOpen={open} />)}
             </div>
             <section className={`${card} p-5`} aria-labelledby="help-popular">
               <h2 id="help-popular" className="text-sm font-bold text-slate-800">Common questions</h2>
@@ -268,11 +283,27 @@ export default function Help() {
                   ))}
                 </ul>
               </nav>
-              <Topic key={topic.id} topic={topic} onOpen={open} previous={HELP_TOPICS[at - 1]} next={HELP_TOPICS[at + 1]} />
+              <Topic key={topic.id} topic={topic} onOpen={open} signedIn={signedIn} previous={HELP_TOPICS[at - 1]} next={HELP_TOPICS[at + 1]} />
             </div>
           </>
         )}
       </div>
-    </UserLayout>
+  );
+
+  // Signed in: inside the app, with its menu. Signed out: the public site, asking nothing of the server.
+  if (signedIn) {
+    return (
+      <UserLayout>
+        <div className="help-skin help-app space-y-6">{hero}{content}</div>
+      </UserLayout>
+    );
+  }
+  return (
+    <PublicSite className="help" current="help">
+      <div className="help-skin">
+        {hero}
+        <div className="wrap lift py-10">{content}</div>
+      </div>
+    </PublicSite>
   );
 }

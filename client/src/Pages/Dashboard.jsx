@@ -33,7 +33,6 @@ import { getUser } from "../utils/auth";
 import { getUsers } from "../api/userApi";
 import { getLeaveRequests } from "../api/leaveApi";
 import { getAttendanceRecords } from "../api/attendanceApi";
-import DashboardClocks from "../components/DashboardClocks";
 import { attendanceSummaryForDay, directoryEmployees, employeesOnLeaveToday, headcountByDepartment } from "../utils/dashboardStats";
 import { getRecruitmentRows, getRecruitmentStatus } from "../api/recruitmentApi";
 import { formatDate as formatUserDate, getUserZone, timeZoneLabel, userDateOf, userHour, userToday } from "../utils/userTime.js";
@@ -618,8 +617,6 @@ const Dashboard = () => {
             </div>
           </div>
         </section>
-
-        <DashboardClocks />
 
         <HrDashboard user={user} />
       </div>

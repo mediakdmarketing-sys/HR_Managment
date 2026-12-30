@@ -27,6 +27,8 @@ export const updateRecruitmentRow = (table, id, payload) =>
   recruitment.patch(`/data/${table}/${encodeURIComponent(id)}`, payload);
 export const deleteRecruitmentRow = (table, id) =>
   recruitment.delete(`/data/${table}/${encodeURIComponent(id)}`);
+// Name, email and phone read from a CV file, to fill in the form. Nothing is saved.
+export const readCvDetails = (payload) => recruitment.post("/cv-details", payload);
 export const uploadRecruitmentFile = (payload) => recruitment.post("/upload", withTestMetadata(payload));
 // A CV for a candidate (and optionally one of their applications), with upload progress 0-100.
 export const uploadCandidateCv = (payload, onProgress) => recruitment.post("/upload", withTestMetadata(payload), {

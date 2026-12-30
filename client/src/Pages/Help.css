@@ -1,0 +1,60 @@
+/* The Help page's look. .help-skin is used both on the public site and inside the app, where the
+   theme's variables are not set, so its own are defined here. */
+
+/* Hero with the search */
+.help-skin .help-hero {
+  position: relative; overflow: hidden; color: #ffffff;
+  background: var(--banner);
+}
+.help-app .help-hero { border-radius: 1.5rem; }
+.site.help .help-hero { margin-top: -4.3rem; padding-top: 4.3rem; }
+.help-skin .help-hero-body { position: relative; z-index: 2; max-width: 46rem; margin-inline: auto; padding: 3rem 1.25rem 3.5rem; text-align: center; }
+.site.help .help-hero-body { padding-bottom: 7rem; }
+.help-skin .help-title { font-size: clamp(2.1rem, 4vw, 2.75rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; }
+.help-skin .help-lead { margin-top: 0.75rem; color: #cad5e2; line-height: 1.7; }
+.help-skin .help-search { position: relative; display: block; margin-top: 1.75rem; text-align: left; }
+.help-skin .help-search input {
+  width: 100%; border-radius: 0.75rem; border: 1px solid rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.13); color: #ffffff; font-size: 1rem;
+  padding: 0.95rem 1.25rem 0.95rem 3.4rem; outline: none;
+  transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s, transform 0.25s var(--ease);
+}
+.help-skin .help-search input::placeholder { color: #cad5e2; }
+.help-skin .help-search input:focus { border-color: #5eead4; background: rgb(255 255 255 / 0.18); box-shadow: 0 0 0 3px rgb(94 234 212 / 0.3); }
+.help-skin .help-search-icon { position: absolute; left: 1.25rem; top: 50%; translate: 0 -50%; color: #5eead4; pointer-events: none; }
+.help-skin .help-back { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 1.25rem; font-size: 0.85rem; font-weight: 700; color: #5eead4; }
+
+/* Cards and panels, as on the Dashboard */
+.help-skin .hc-card, .help-skin .hc-panel { border: 1px solid var(--line); background: var(--surface) !important; box-shadow: 0 1px 2px var(--shadow); }
+.help-skin .hc-card {
+  position: relative; border-radius: 1.5rem;
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.25s var(--ease), translate 0.3s var(--ease), box-shadow 0.3s, border-color 0.3s;
+}
+.help-skin .hc-card:hover { translate: 0 -0.3rem; border-color: var(--teal-2); box-shadow: 0 18px 30px -20px var(--shadow); }
+.help-skin .hc-icon { display: grid; place-content: center; width: 3rem; height: 3rem; flex: none; border-radius: 50%; color: #ffffff; background: var(--avatar); box-shadow: inset 0 1px 2px rgb(255 255 255 / 0.3); transition: transform 0.35s var(--ease); }
+.help-skin .hc-card:hover .hc-icon { transform: scale(1.08) rotate(-6deg); }
+
+/* Questions and tasks open smoothly */
+.help-skin details { interpolate-size: allow-keywords; border-radius: 1rem; transition: border-color 0.25s, box-shadow 0.25s; }
+.help-skin details[open] { border-color: var(--teal-2); box-shadow: 0 16px 30px -24px var(--shadow); }
+.help-skin details::details-content { block-size: 0; overflow: clip; transition: block-size 0.35s var(--ease), content-visibility 0.35s allow-discrete; }
+.help-skin details[open]::details-content { block-size: auto; }
+.help-skin details > summary:hover { background: rgb(0 150 137 / 0.08); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .help-app .orb .orb-ball { animation: help-bob 7s ease-in-out infinite alternate; }
+  .help-app .hc-card { animation: help-in 0.6s var(--ease) backwards; animation-delay: calc(var(--i) * 60ms); }
+}
+.site.help.motion-on .hc-card { animation: help-in 0.6s var(--ease) backwards; animation-delay: calc(150ms + var(--i) * 60ms); }
+.site.help.motion-on .help-hero-body > * { animation: help-in 0.6s var(--ease) backwards; }
+.site.help.motion-on .help-lead { animation-delay: 0.1s; }
+.site.help.motion-on .help-search { animation-delay: 0.2s; }
+.site.help.motion-on article, .site.help.motion-on details[open] > :not(summary) { animation: help-in 0.4s var(--ease) backwards; }
+.site.help:not(.motion-on) .hc-card:hover { transform: none; translate: none; }
+.site.help:not(.motion-on) details::details-content { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .help-app *, .help-app *::before { transition: none !important; }
+}
+
+@keyframes help-in { from { opacity: 0; transform: translateY(1.25rem); } }
+@keyframes help-bob { to { transform: translate(0.6rem, -1.4rem); } }

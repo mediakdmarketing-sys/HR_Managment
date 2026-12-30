@@ -1,6 +1,6 @@
 // Format selector plus Export button for report tables.
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Upload } from "lucide-react";
 import { toast } from "../utils/toast";
 import { EXPORT_FORMATS, downloadTable } from "../utils/tableExport";
 
@@ -30,7 +30,7 @@ export default function ExportControl({ label = "Export", count, fileName, sheet
         disabled={disabled}
         className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <Download size={16} aria-hidden="true" /> {label}{count !== undefined ? ` (${count})` : ""}
+        <Upload size={16} aria-hidden="true" /> {label}{count !== undefined ? ` (${count})` : ""}
       </button>
     </div>
   );

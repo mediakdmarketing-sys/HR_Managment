@@ -100,7 +100,7 @@ before(async () => {
   // These cases send many emails in one minute; the limits themselves are tested in
   // recruitmentRateLimit.test.js and securityRemediation.test.js.
   const open = (_q, _s, next) => next();
-  mock.module(new URL("../middleware/rateLimitMiddleware.js", import.meta.url).href, { namedExports: { emailRateLimit: open, smsRateLimit: open, aiScreeningRateLimit: open, connectionTestRateLimit: open, syncRateLimit: open } });
+  mock.module(new URL("../middleware/rateLimitMiddleware.js", import.meta.url).href, { namedExports: { createRateLimit: () => open, emailRateLimit: open, smsRateLimit: open, aiScreeningRateLimit: open, connectionTestRateLimit: open, syncRateLimit: open } });
   // Sending writes an audit entry through the real database client. With no network that client
   // waits on retries and keeps this test process alive; the audit is not what is tested here.
   mock.module(new URL("../services/auditService.js", import.meta.url).href, {

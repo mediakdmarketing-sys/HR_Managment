@@ -1,0 +1,119 @@
+/* The sign-in pages: a split card on a navy stage, after the reference video. The navy side
+   is one shape that stretches across the card and settles on the other side. */
+
+.auth .auth-main { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 8rem); padding: 1rem clamp(0.75rem, 3vw, 2rem); }
+
+.auth .auth-card {
+  position: relative; display: grid; width: 100%; max-width: 66rem; min-height: 40rem; grid-template-columns: 1fr 1fr; grid-template-areas: "welcome form";
+  overflow: hidden; border-radius: 1.5rem; background: var(--surface);
+  border: 1px solid var(--line); box-shadow: 0 30px 60px -36px var(--shadow);
+}
+.auth .auth-card.is-right { grid-template-areas: "form welcome"; }
+
+.auth .auth-panel { position: absolute; top: 0; bottom: 0; }
+.auth .auth-panel .edge { position: absolute; top: 0; height: 100%; width: 6rem; }
+.auth .auth-panel .edge-right { left: calc(100% - 1px); }
+.auth .auth-panel .edge-left { right: calc(100% - 1px); transform: scaleX(-1); }
+.auth .auth-panel { background: linear-gradient(180deg, #1d293d 45%, #00786f); }
+.auth .is-left .auth-panel { left: 0; right: 52%; }
+.auth .is-right .auth-panel { left: 52%; right: 0; }
+
+.auth .auth-welcome { grid-area: welcome; display: flex; flex-direction: column; padding: clamp(1.5rem, 4vw, 3rem); color: var(--ink); }
+.auth .auth-globes { position: absolute; inset: 0; pointer-events: none; }
+.auth .auth-copy { position: relative; }
+.auth .auth-logo { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 700; }
+.auth .auth-logo img { width: 2.6rem; height: 2.6rem; border-radius: 50%; }
+.auth .auth-welcome h2 { margin-top: 2rem; font-size: clamp(2.1rem, 3.6vw, 3rem); line-height: 1.05; letter-spacing: -0.03em; text-transform: uppercase; }
+.auth .auth-welcome .muted { margin-top: 0.9rem; max-width: 22rem; line-height: 1.7; }
+.auth .auth-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+.auth .auth-chips li { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; border: 1px solid var(--line); background: rgb(255 255 255 / 0.09); padding: 0.35rem 0.75rem; font-size: 0.75rem; font-weight: 600; }
+
+.auth .auth-side { grid-area: form; display: flex; align-items: center; justify-content: center; padding: clamp(1.5rem, 4vw, 3rem); }
+.auth .is-left .auth-side { padding-left: clamp(2rem, 6vw, 5rem); }
+.auth .is-right .auth-side { padding-right: clamp(2rem, 6vw, 5rem); }
+.auth .auth-form { width: 100%; max-width: 23rem; }
+.auth .auth-title { font-size: clamp(1.9rem, 3vw, 2.4rem); letter-spacing: -0.03em; }
+
+/* Fields */
+.auth .field-box { position: relative; }
+.auth .field input, .auth .auth-form form input {
+  width: 100%; border: 1.5px solid var(--line); border-radius: 0.75rem; background: var(--sunken); color: var(--ink);
+  outline: none; transition: border-color 0.25s, box-shadow 0.25s, background-color 0.25s;
+}
+.auth .field input { padding: 1.55rem 3rem 0.55rem 3rem; }
+.auth .field input::placeholder { color: transparent; }
+.auth .field input:focus, .auth .auth-form form input:focus { border-color: var(--teal); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal) 22%, transparent); }
+.auth .field-icon { position: absolute; left: 1rem; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; transition: color 0.25s, transform 0.3s var(--ease); }
+.auth .field input:focus ~ .field-icon, .auth .field-box:focus-within .field-icon { color: var(--teal); transform: scale(1.15); }
+.auth .field label { position: absolute; left: 3rem; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; transition: top 0.2s var(--ease), font-size 0.2s var(--ease), color 0.2s; }
+.auth .field input:focus ~ label, .auth .field input:not(:placeholder-shown) ~ label { top: 0.95rem; font-size: 0.7rem; font-weight: 700; color: var(--teal); }
+.auth .field input:autofill ~ label { top: 0.95rem; font-size: 0.7rem; }
+.auth .field-action { position: absolute; right: 0.7rem; top: 50%; translate: 0 -50%; display: grid; place-content: center; width: 2.2rem; height: 2.2rem; border-radius: 0.7rem; color: var(--muted); transition: color 0.2s, background-color 0.2s, scale 0.15s; }
+.auth .field-action:hover { color: var(--teal); background: var(--soft); }
+.auth .field-action:active { scale: 0.9; }
+.auth .field.has-error input { border-color: #9b2335; }
+.auth .field-error, .auth .form-error { margin-top: 0.4rem; font-size: 0.82rem; font-weight: 600; color: #9b2335; }
+.dark .auth .field-error, .dark .auth .form-error { color: #fda4af; }
+.auth .form-error { border-radius: 0.8rem; border: 1px solid rgb(155 35 53 / 0.35); background: rgb(155 35 53 / 0.08); padding: 0.65rem 0.85rem; margin: 0; }
+.auth .btn-primary:disabled { cursor: wait; opacity: 0.85; transform: none; }
+.auth .auth-link { font-weight: 600; color: var(--teal); background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size 0.3s var(--ease); }
+.auth .auth-link:hover { background-size: 100% 2px; }
+
+/* The loading animation: three dots circling. */
+.auth .orbiting { position: relative; width: 1.3rem; height: 1.3rem; }
+.auth .orbiting i { position: absolute; inset: 0; }
+.auth .orbiting i::after { content: ""; position: absolute; top: 0; left: calc(50% - 0.17rem); width: 0.34rem; height: 0.34rem; border-radius: 50%; background: currentColor; }
+.auth .orbiting i:nth-child(2) { rotate: 120deg; opacity: 0.65; }
+.auth .orbiting i:nth-child(3) { rotate: 240deg; opacity: 0.35; }
+
+/* Narrow screens: the navy side becomes a band across the top. */
+@media (max-width: 55.99rem) {
+  .auth .auth-card, .auth .auth-card.is-right { grid-template-columns: 1fr; grid-template-areas: "welcome" "form"; grid-template-rows: 17rem auto; min-height: 0; max-width: 30rem; }
+  .auth .is-left .auth-panel, .auth .is-right .auth-panel { left: 0; right: 0; bottom: auto; height: 16rem; }
+  .auth .auth-panel .edge { left: 0; right: auto; top: 100%; width: 100%; height: 3rem; }
+  .auth .auth-panel .edge-left { display: none; }
+  .auth .auth-panel .edge-right { top: calc(100% - 1px); left: 0; }
+  .auth .auth-panel .edge path { fill: #00786f; d: path("M0 0 H100 V60 C 80 640, 58 20, 36 300 S 8 520, 0 260 Z"); }
+  .auth .auth-welcome { padding: 1.25rem 1.5rem; overflow: hidden; }
+  .auth .auth-welcome h2 { margin-top: 0.9rem; font-size: 1.7rem; }
+  .auth .auth-welcome .muted { max-width: 75%; font-size: 0.85rem; margin-top: 0.5rem; }
+  .auth .auth-chips { display: none; }
+  .auth .auth-globes .orb:nth-child(1) { width: 6rem !important; right: -1.5rem !important; bottom: 2rem !important; }
+  .auth .auth-globes .orb:nth-child(2) { display: none; }
+  .auth .auth-side, .auth .is-left .auth-side, .auth .is-right .auth-side { padding: 2.5rem 1.5rem 2rem; }
+}
+
+/* Motion */
+.auth.motion-on .auth-card { animation: auth-arrive 0.6s var(--ease); }
+/* Each side moves its leading edge first, so the navy stretches across and then draws in. */
+.auth.motion-on .is-left .auth-panel { transition: left 0.6s var(--ease), right 0.75s var(--ease) 0.5s; }
+.auth.motion-on .is-right .auth-panel { transition: right 0.6s var(--ease), left 0.75s var(--ease) 0.5s; }
+.auth.motion-on .auth-panel { animation: auth-open 1.1s var(--ease) 0.15s backwards; }
+.auth.motion-on .edge-right path { animation: auth-wave 7s ease-in-out infinite alternate; }
+.auth.motion-on .edge-left path { animation: auth-wave 7s ease-in-out -3.5s infinite alternate; }
+.auth.motion-on .swap, .auth.motion-on .auth-form > :not(form), .auth.motion-on .auth-form form > * { animation: auth-in 0.6s var(--ease) backwards; animation-delay: calc(750ms + var(--i, 0) * 90ms); }
+.auth.motion-on .auth-form form > :nth-child(2) { --i: 2; }
+.auth.motion-on .auth-form form > :nth-child(3) { --i: 3; }
+.auth.motion-on .auth-form form > :nth-child(4) { --i: 4; }
+.auth.motion-on .field.has-error .field-box, .auth.motion-on .form-error { animation: auth-shake 0.45s; }
+.auth.motion-on .field-error { animation: auth-drop 0.3s var(--ease); }
+.auth.motion-on .orbiting { animation: site-turn 0.9s linear infinite; }
+
+@media (max-width: 55.99rem) {
+  .auth.motion-on .auth-panel { transition: none; animation: none; }
+  .auth.motion-on .is-left .auth-panel { animation: auth-band-a 1s var(--ease); }
+  .auth.motion-on .is-right .auth-panel { animation: auth-band-b 1s var(--ease); }
+  .auth.motion-on .edge-right path { animation: none; }
+}
+
+@keyframes auth-arrive { from { opacity: 0; transform: translateY(1.5rem) scale(0.97); } }
+@keyframes auth-open { from { left: 0; right: 0; } }
+@keyframes auth-wave { to { d: path("M0 0 H30 C 40 110, 46 190, 88 300 S 96 470, 24 600 H0 Z"); } }
+@keyframes auth-in { from { opacity: 0; transform: translateY(1rem); } }
+@keyframes auth-shake { 20% { translate: -0.5rem 0; } 40% { translate: 0.45rem 0; } 60% { translate: -0.3rem 0; } 80% { translate: 0.15rem 0; } }
+@keyframes auth-drop { from { opacity: 0; transform: translateY(-0.4rem); } }
+@keyframes auth-band-a { from { height: 100%; } }
+@keyframes auth-band-b { from { height: 100%; } }
+
+/* On a phone the motion button sits under the card, so it never covers the form. */
+@media (max-width: 55.99rem) { .site.auth .motion-switch { position: static; align-self: center; margin-bottom: 1rem; z-index: 2; } }

@@ -40,6 +40,7 @@ import WhatsappConsent from "../components/WhatsappConsent";
 import ApplicantRanking from "../components/ApplicantRanking";
 import CandidateCommunications from "../components/CandidateCommunications";
 import AddCandidateForm from "../components/AddCandidateForm";
+import BulkCandidateImport from "../components/BulkCandidateImport";
 import CandidateCvReview from "../components/CandidateCvReview";
 import CandidateCvUpload from "../components/CandidateCvUpload";
 import UnassignedCandidates from "../components/UnassignedCandidates";
@@ -685,6 +686,7 @@ const Recruitment = () => {
           <>
             <CandidatesBoard
               onAddCandidate={() => setDrawer("candidate")}
+              onImport={() => setDrawer("import")}
               onCreateApplication={() => setDrawer("application")}
               candidates={rows.recruitmentCandidates || []}
               applications={rows.recruitmentApplications || []}
@@ -704,6 +706,9 @@ const Recruitment = () => {
             />
             <Drawer open={drawer === "candidate"} title="Add candidate" description="Add someone manually, optionally with a job and CV." onClose={() => setDrawer(null)}>
               <AddCandidateForm jobs={rows.recruitmentJobs || []} onCreated={() => load({ quiet: true })} />
+            </Drawer>
+            <Drawer open={drawer === "import"} title="Import candidates" description="Add many at once from CV files or an Excel/CSV list." onClose={() => setDrawer(null)}>
+              <BulkCandidateImport jobs={rows.recruitmentJobs || []} candidates={rows.recruitmentCandidates || []} onCreated={() => load({ quiet: true })} />
             </Drawer>
             <Drawer open={drawer === "application"} title="Create application" description="Link an existing candidate to a job." onClose={() => setDrawer(null)}>
               <div className="space-y-3">

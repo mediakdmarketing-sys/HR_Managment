@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NoResultsArt } from "../components/ui/Art";
 import PageHeader from "../components/ui/PageHeader";
-import { AlertTriangle, Ban, Eye, Pencil, Plus, Search, Upload, X, Trash2, Archive, RotateCcw } from "lucide-react";
+import { AlertTriangle, Ban, Eye, Pencil, Plus, Search, X, Trash2, Archive, RotateCcw, Download } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "../utils/toast";
 import UserLayout from "../layouts/UserLayout";
@@ -737,7 +737,7 @@ function Employees() {
                   className="flex items-center justify-center gap-2 rounded-xl border border-teal-200 px-4 py-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-50"
                   title="Import employees from a CSV or Excel file"
                 >
-                  <Upload size={16} aria-hidden="true" />
+                  <Download size={16} aria-hidden="true" />
                   Import
                 </button>
                 <button

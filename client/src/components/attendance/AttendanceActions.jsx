@@ -1,5 +1,5 @@
 // The actions above each attendance view: import (scrolls to the import section) and the three deletes.
-import { CalendarX2, CalendarDays, Trash2, Upload } from "lucide-react";
+import { CalendarX2, CalendarDays, Trash2, Download } from "lucide-react";
 
 const plain = "inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 const danger = `${plain} border-red-200 bg-white text-red-700 hover:bg-red-50`;
@@ -9,7 +9,7 @@ export default function AttendanceActions({ onImport, importDisabled, importHint
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" data-testid="attendance-actions">
       {onImport && (
         <button type="button" onClick={onImport} disabled={importDisabled} title={importDisabled ? importHint : undefined} className={`${plain} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>
-          <Upload size={16} aria-hidden="true" /> Import Attendance
+          <Download size={16} aria-hidden="true" /> Import Attendance
         </button>
       )}
       <button type="button" onClick={onDeleteDate} className={danger}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
 import { firebaseAuth } from "../config/firebase";
@@ -69,7 +69,7 @@ export default function ResetPassword() {
         </div>
         <Link
           to="/login"
-          className="mt-6 block w-full rounded-2xl bg-linear-to-r from-slate-800 to-teal-600 py-4 text-center font-semibold text-white shadow-lg shadow-teal-600/20 hover:opacity-95"
+          className="btn btn-primary mt-6 w-full"
         >
           Go to login
         </Link>
@@ -91,13 +91,13 @@ export default function ResetPassword() {
         <PasswordInput label="New password" value={password} onChange={setPassword} autoFocus />
         <PasswordInput label="Confirm new password" value={confirmation} onChange={setConfirmation} />
         <p className="text-xs text-slate-500">{PASSWORD_RULE}</p>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="form-error" role="alert">{error}</p>}
         <button
           type="submit"
           disabled={isSaving}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-slate-800 to-teal-600 py-4 font-semibold text-white shadow-lg shadow-teal-600/20 transition hover:opacity-95 disabled:cursor-wait disabled:opacity-70"
+          className="btn btn-primary w-full"
         >
-          {isSaving && <Loader2 className="animate-spin" size={18} />}
+          {isSaving && <span className="orbiting" aria-hidden="true"><i /><i /><i /></span>}
           {isSaving ? "Saving..." : "Save new password"}
         </button>
       </form>

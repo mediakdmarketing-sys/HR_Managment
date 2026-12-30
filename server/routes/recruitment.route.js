@@ -5,7 +5,9 @@ import {
   emailRateLimit,
   connectionTestRateLimit,
   syncRateLimit,
+  createRateLimit,
 } from "../middleware/rateLimitMiddleware.js";
+import { readCvDetails } from "../utils/cvDetails.js";
 import { sendRecruitmentMail, testSmtpConnection } from "../services/mailService.js";
 import {
   extractRecruitmentTestMetadata,
@@ -91,6 +93,8 @@ import {
 } from "../services/senderAccounts.js";
 
 const router = express.Router();
+// A bulk import reads one CV at a time, up to 100 in a batch.
+const cvReadRateLimit = createRateLimit(120, "Too many CVs at once. Please wait a minute and try again.");
 router.use(authenticate);
 // Mailbox passwords and other secret-named fields are stripped from every JSON response.
 router.use(redactJsonResponses);
@@ -267,6 +271,12 @@ router.delete("/data/:table/:id", async (req, res) => {
     res.json({ success: true, data: await recruitmentFirestore.remove(req.params.table, req.params.id) });
   }
   catch (error) { handleError(res, error); }
+});
+// Reads name, email and phone from a CV to fill in the form; the file is not kept.
+router.post("/cv-details", cvReadRateLimit, async (req, res) => {
+  try {
+    res.json({ success: true, data: await readCvDetails(req.body) });
+  } catch (error) { handleError(res, error); }
 });
 router.post("/upload", async (req, res) => {
   try {

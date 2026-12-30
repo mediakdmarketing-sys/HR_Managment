@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import { scrollToSection } from "../utils/scrollToSection";
-import { Download, FileUp, Plus, Trash2, X } from "lucide-react";
+import { Download, FileDown, Plus, Trash2, X } from "lucide-react";
 import { normalizeCsvHeader, parseDelimitedText, serializeCsv } from "../utils/csvImport";
 import { buildXlsx } from "../utils/tableExport";
 import { excelNumberText, excelSerialToIso, excelTimeToClock, readXlsx } from "../utils/xlsxRead";
@@ -400,7 +400,7 @@ function CsvImportPanel({
 
       {method === "file" && (
         <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600 hover:border-teal-500">
-          <FileUp size={19} className="text-teal-700" />
+          <FileDown size={19} className="text-teal-700" />
           <span>{fileName === templateName ? (excel ? "Choose a CSV or Excel (.xlsx) file" : "Choose a CSV file") : `Selected: ${fileName}`}</span>
           <input
             ref={fileInput}

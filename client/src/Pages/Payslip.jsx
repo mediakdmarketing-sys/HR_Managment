@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../components/ui/PageHeader";
-import { ChevronLeft, ChevronRight, Download, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Users, Upload } from "lucide-react";
 import { toast } from "../utils/toast";
 import UserLayout from "../layouts/UserLayout";
 import BackButton from "../components/ui/BackButton";
@@ -453,7 +453,7 @@ function Payslip() {
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Download size={18} aria-hidden="true" />Internal unpaid export</h2>
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Upload size={18} aria-hidden="true" />Internal unpaid export</h2>
               <p className="text-xs font-semibold text-red-700">INTERNAL DRAFT — NOT BANK-READY</p>
             </div>
             <div className="flex flex-wrap gap-2">

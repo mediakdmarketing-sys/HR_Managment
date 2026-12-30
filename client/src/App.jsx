@@ -1,8 +1,9 @@
 
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, Outlet } from "react-router-dom";
 import PageErrorBoundary from "./components/PageErrorBoundary";
 
 import Home from "./Pages/Home";
+import AuthLayout from "./components/public/AuthLayout";
 import Login from "./Pages/Login";
 import Dashboard from "./Pages/Dashboard";
 import Employees from "./Pages/Employees";
@@ -36,11 +37,18 @@ import ConfirmHost from "./components/ui/ConfirmHost";
 import { useTheme } from "./utils/theme";
 import { useZoneVersion } from "./utils/userTime";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { isLoggedIn } from "./utils/auth";
 
 const HR_ROLES = ["HR"];
 
 // Cleared when the address changes, so one broken page does not block the others.
 const PageGuard = ({ children }) => <PageErrorBoundary path={useLocation().pathname}>{children}</PageErrorBoundary>;
+
+// The user guide is public. Someone who is signed in still gets the usual sign-in checks and the menu.
+const HelpAccess = () => {
+  useLocation(); // Asks again after moving around, so signing out is noticed.
+  return isLoggedIn() ? <ProtectedRoute roles={HR_ROLES} /> : <Outlet />;
+};
 
 function App() {
   const [theme] = useTheme();
@@ -57,9 +65,12 @@ function App() {
         <Routes>
           {/* Public routes */}
           <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
+          {/* One frame for sign-in and the password pages, so moving between them flows. */}
+          <Route element={<AuthLayout />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+          </Route>
           {/* An employee's private monthly report upload link (no account) */}
           <Route path="/report-upload" element={<ReportUpload />} />
           {/* Public: the employee's leave page; a private link and an emailed code grant access. */}
@@ -69,6 +80,11 @@ function App() {
           <Route path="/first-password" element={<FirstPassword />} />
           {/* A candidate's private assessment link (no account) */}
           <Route path="/assessment" element={<Assessment />} />
+
+          {/* The user guide holds no company records, so it needs no sign-in. */}
+          <Route element={<HelpAccess />}>
+            <Route path="/help" element={<Help />} />
+          </Route>
 
           {/* HR-only routes */}
           <Route element={<ProtectedRoute roles={HR_ROLES} />}>
@@ -94,7 +110,6 @@ function App() {
             <Route path="/salary" element={<SalaryTerms />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/expenses" element={<ExpenseTracker />} />
-            <Route path="/help" element={<Help />} />
             <Route
               path="/recruitment"
               element={<Navigate to="/recruitment/overview" replace />}

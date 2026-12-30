@@ -17,7 +17,7 @@ export const notificationModule = (notification) => {
     if (type.includes("message") || type.includes("whatsapp")) return "messages";
     return "recruitment";
   }
-  if (type.includes("birthday")) return "employee";
+  if (type.includes("birthday") || type === "hr_access") return "employee";
   if (type.includes("leave")) return "leave";
   return "general";
 };
@@ -33,6 +33,7 @@ export const notificationPath = (notification) => {
   if (notification.type === "birthday_reminder" && notification.entityId) return `/employees/${encodeURIComponent(notification.entityId)}`;
   // A work report to review is on the employee's profile.
   if (notification.type === "work_report_submitted" && notification.employeeId) return `/employees/${encodeURIComponent(notification.employeeId)}`;
+  if (notification.type === "hr_access") return "/settings/security";
   // Every other HRMS notification is raised by the leave workflow.
   return "/leave";
 };

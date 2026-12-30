@@ -1,7 +1,8 @@
 // Optional limits on what one HR user may do, set on their employee record as
 //   permissions: ["payroll", "employees", "accounts", "identity", "settings", "reports", "mailbox_admin"]
-// An HR record without a `permissions` list keeps full access, as before. The list can only be
-// set by the project owner (scripts/setHrPermissions.mjs); no API writes it.
+// An HR record without a `permissions` list keeps full access, as before. The list is set
+// when access is given (Settings > Security, which cannot hand on more than the giver has) or by the
+// project owner (scripts/setHrPermissions.mjs).
 export const HR_PERMISSIONS = Object.freeze({
   payroll: "payroll, expenses and bank details",
   employees: "adding and editing employees",

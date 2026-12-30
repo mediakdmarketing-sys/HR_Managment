@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowLeft, Loader2, Mail, MailCheck } from "lucide-react";
+import { ArrowLeft, Mail, MailCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { requestPasswordReset } from "../api/authApi";
 import AuthShell from "../components/AuthShell";
+import Field from "../components/public/Field";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -58,26 +59,14 @@ export default function ForgotPassword() {
   return (
     <AuthShell title="Forgot password?" subtitle="Enter your company email and we will send you a link to set a new password.">
       <form onSubmit={submit} className="mt-8 space-y-5">
-        <div className="relative">
-          <Mail className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input
-            type="email"
-            required
-            autoFocus
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="Email Address"
-            className="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-800 outline-none placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
-          />
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        <Field id="forgot-email" label="Email Address" icon={Mail} type="email" required autoFocus autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+        {error && <p className="form-error" role="alert">{error}</p>}
         <button
           type="submit"
           disabled={isSending}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-slate-800 to-teal-600 py-4 font-semibold text-white shadow-lg shadow-teal-600/20 transition hover:opacity-95 disabled:cursor-wait disabled:opacity-70"
+          className="btn btn-primary w-full"
         >
-          {isSending && <Loader2 className="animate-spin" size={18} />}
+          {isSending && <span className="orbiting" aria-hidden="true"><i /><i /><i /></span>}
           {isSending ? "Sending..." : "Send reset link"}
         </button>
       </form>

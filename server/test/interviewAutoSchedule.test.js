@@ -53,7 +53,7 @@ before(async () => {
   const recruitmentFirestore = createRecruitmentFirestoreService({ database: proxy, bucket: {} });
   const auth = (req, _res, next) => { req.user = { uid: "u1", id: "hr-1", name: "Test HR", role: "HR" }; next(); };
   mock.module(new URL("../middleware/authMiddleware.js", import.meta.url).href, { defaultExport: auth, namedExports: { verifyToken: auth } });
-  mock.module(new URL("../middleware/rateLimitMiddleware.js", import.meta.url).href, { namedExports: { emailRateLimit: (_q, _s, n) => n(), smsRateLimit: (_q, _s, n) => n(), aiScreeningRateLimit: (_q, _s, n) => n(), connectionTestRateLimit: (_q, _s, n) => n(), syncRateLimit: (_q, _s, n) => n() } });
+  mock.module(new URL("../middleware/rateLimitMiddleware.js", import.meta.url).href, { namedExports: { createRateLimit: () => (_q, _s, n) => n(), emailRateLimit: (_q, _s, n) => n(), smsRateLimit: (_q, _s, n) => n(), aiScreeningRateLimit: (_q, _s, n) => n(), connectionTestRateLimit: (_q, _s, n) => n(), syncRateLimit: (_q, _s, n) => n() } });
   // Sending writes an audit entry through the real database client. With no network that client
   // waits on retries and keeps this test process alive; the audit is not what is tested here.
   mock.module(new URL("../services/auditService.js", import.meta.url).href, {

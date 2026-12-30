@@ -31,7 +31,7 @@ export const HELP_MODULES = [
         steps: [
           { title: "Change your password", items: ["Press your name at the bottom of the menu.", "Press “Change password”.", "Type the old password, then the new one twice."] },
           { title: "Turn on two-step sign-in", items: ["On your profile press “Turn on”.", "Scan the code with an authenticator app on your phone.", "Type the code it shows."], result: "From now on you need the app to sign in." },
-          { title: "Choose your time zone", items: ["Open “Settings”, then “General”.", "Choose New York time or Sri Lanka time."], result: "Only the way times are shown changes. Working days and pay always follow New York time." },
+          { title: "Choose your time zone", items: ["Open “Settings”, then “General”.", "Choose New York time or Sri Lanka time.", "Or press the clock at the top of any page."], result: "Only the way times are shown changes. Working days and pay always follow New York time." },
         ],
         faq: [["Why can't I change my name or email?", "They are changed in Employee Management."], ["Is “Logout” the same as closing the browser?", "No. Press “Logout” when you use a shared computer."]],
         related: ["settings-general"],

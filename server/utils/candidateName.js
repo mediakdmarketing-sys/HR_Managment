@@ -29,10 +29,16 @@ const titleCase = (word) => word
 
 // "JANE  doe-smith" -> "Jane Doe-Smith"; null when it does not look like a person's name.
 export const cleanPersonName = (value) => {
-  const raw = String(value || "").replace(/\s+/g, " ").replace(/[,;|]+$/, "").trim();
+  // A trailing note such as "[Sample]" or "(Kumar)" is not part of the name, and initials written
+  // against the name ("K.M.Perera") are words of their own.
+  const raw = String(value || "").replace(/\s+/g, " ")
+    .replace(/(?:\s*(?:\([^()]*\)|\[[^[\]]*\]))+\s*$/, "")
+    .replace(/^((?:[A-Z]\.\s?){1,5})(?=[A-Z][A-Za-z])/, (initials) => initials.replace(/\.\s?/g, ". "))
+    .replace(/[,;|]+$/, "").trim();
   if (raw.length < 3 || raw.length > 60 || /\d|@|https?:|www\./i.test(raw)) return null;
   const words = raw.split(" ").filter(Boolean);
-  if (words.length < 2 || words.length > 4) return null;
+  // Up to four names; initials in front of them do not count towards that.
+  if (words.length < 2 || words.length > 8 || words.filter((word) => !/^[A-Za-z]\.?$/.test(word)).length > 4) return null;
   if (!words.every((word) => WORD.test(word))) return null;
   if (words.some((word) => NOT_NAME_WORDS.has(word.toLowerCase().replace(/[.'’]/g, "")))) return null;
   // Mixed lower-case words ("john smith from colombo") are not trusted; Title Case or CAPS are.

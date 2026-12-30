@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
-import kdLogoMark from "../assets/kd-logo-mark.png";
+import AuthShell from "../components/AuthShell";
+import Field from "../components/public/Field";
 import { completeLogin, loginUser } from "../api/authApi";
 import { isSecondFactorRequired, mfaErrorMessage, resolveSecondFactor } from "../utils/mfa";
 import TwoStepSetup from "../components/TwoStepSetup";
@@ -19,6 +20,13 @@ export default function Login() {
   const [secondStep, setSecondStep] = useState(null);
   const [code, setCode] = useState("");
   const [mustSetUp, setMustSetUp] = useState(false);
+  // What is wrong, shown beside the field or above the button. `attempt` replays the animation.
+  const [errors, setErrors] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const fail = (found) => {
+    setErrors(found);
+    setAttempt((count) => count + 1);
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -42,6 +50,7 @@ export default function Login() {
       ...formData,
       [e.target.name]: e.target.value,
     });
+    setErrors({});
   };
 
   const enter = (response) => {
@@ -56,7 +65,7 @@ export default function Login() {
     if (err.response?.data?.code === "MFA_REQUIRED") return setMustSetUp(true);
     // Firebase may have signed in even though the server rejected the user (e.g. disabled).
     await clearSession();
-    return toast.error(loginErrorMessage(err), { theme: "dark" });
+    return fail({ form: loginErrorMessage(err) });
   };
 
   const handleCode = async (e) => {
@@ -68,7 +77,7 @@ export default function Login() {
       enter(await completeLogin(credentials.user));
     } catch (err) {
       if (err.response) await refused(err);
-      else toast.error(mfaErrorMessage(err), { theme: "dark" });
+      else fail({ form: mfaErrorMessage(err) });
     } finally {
       setLoading(false);
     }
@@ -78,20 +87,24 @@ export default function Login() {
     e.preventDefault();
 
     if (!formData.email || !formData.password) {
-      toast.error("Please fill all fields", { theme: "dark" });
+      fail({
+        email: formData.email ? undefined : "Enter your email address",
+        password: formData.password ? undefined : "Enter your password",
+      });
       return;
     }
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(formData.email)) {
-      toast.error("Please enter a valid email address", { theme: "dark" });
+      fail({ email: "Please enter a valid email address" });
       return;
     }
 
     if (loading) return;
     try {
       setLoading(true);
+      setErrors({});
 
       const response = await loginUser({
         email: formData.email.trim(),
@@ -111,147 +124,57 @@ export default function Login() {
     return <Navigate to="/dashboard" replace />;
   }
 
+  const spinner = <span className="orbiting" aria-hidden="true"><i /><i /><i /></span>;
+  const problem = errors.form && <p key={attempt} className="form-error" role="alert">{errors.form}</p>;
+
   return (
-    <div className="app-bg min-h-screen bg-slate-100 p-4 sm:p-6 flex items-center justify-center">
-      <div className="w-full max-w-6xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl grid lg:grid-cols-2">
-        {/* Left Side */}
-        <div className="relative hidden overflow-hidden lg:flex">
-          <img
-            src="https://images.unsplash.com/photo-1520607162513-77705c0f0d4a?w=1600&q=80"
-            alt="Support team"
-            className="w-full h-full object-cover"
-          />
+    <AuthShell title="Sign in" subtitle="Sign in with your HR account to manage people, payroll and recruitment">
+      {SANDBOX && (
+        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="sandbox-notice">
+          Local test copy: only the test account printed in the terminal works here, not your own account.
+        </p>
+      )}
 
-          <div className="absolute inset-0 bg-linear-to-br from-slate-950/90 via-slate-800/80 to-teal-700/70 flex flex-col justify-between p-10">
-            <div className="inline-flex w-fit items-center gap-3 rounded-full border border-white/20 bg-white/15 py-1.5 pl-1.5 pr-4 text-sm font-medium text-white backdrop-blur">
-              <img src={kdLogoMark} alt="" className="h-9 w-9 rounded-full object-contain" />
-              HR management
-            </div>
-
-            <div className="max-w-lg">
-              <h1 className="text-5xl font-bold leading-tight text-white">
-                Manage every document with clarity.
-              </h1>
-
-              <p className="mt-4 text-lg text-slate-100">
-                Log in to handle employees requests, keep your queue organized,
-                and move issues from open to resolved faster.
-              </p>
-
-              {/* Module list, not figures: the login page has no data to show before sign-in. */}
-              <div className="mt-8 grid gap-3 sm:grid-cols-3">
-                {["Recruitment", "Attendance & Leave", "Payroll & Letters"].map((module) => (
-                  <div key={module} className="rounded-2xl border border-white/20 bg-white/15 p-4 backdrop-blur">
-                    <p className="text-sm font-semibold text-white">{module}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+      {mustSetUp && (
+        <div className="mt-8 space-y-3">
+          <p className="text-sm text-slate-600">This system requires two-step sign-in. Set it up now, then log in again.</p>
+          <TwoStepSetup onDone={async () => { await clearSession(); setMustSetUp(false); setSecondStep(null); }} />
         </div>
+      )}
 
-        {/* Right Side */}
-        <div className="flex flex-col justify-center bg-white p-8 lg:p-14">
-          <div className="flex items-center gap-3 mb-8">
-            <img
-              src={kdLogoMark}
-              alt="KD Associates"
-              width="56"
-              height="56"
-              className="h-14 w-14 rounded-full object-contain shadow-md ring-1 ring-slate-200"
-            />
+      {!mustSetUp && secondStep && (
+        <form onSubmit={handleCode} className="mt-8 space-y-5">
+          <label className="ink block text-sm font-semibold">
+            6-digit code from your authenticator app
+            <input inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(e) => { setCode(e.target.value); setErrors({}); }} className="mt-2 px-4 py-4" />
+          </label>
+          {problem}
+          <button type="submit" disabled={loading} className="btn btn-primary w-full">
+            {loading && spinner}{loading ? "Checking..." : "Verify code"}
+          </button>
+          <button type="button" onClick={() => { setSecondStep(null); setCode(""); setErrors({}); }} className="auth-link text-sm">Use a different account</button>
+        </form>
+      )}
 
-            <h2 className="text-2xl font-bold text-slate-800">HR Management</h2>
-          </div>
-
-          <h1 className="text-4xl font-bold text-slate-800">Welcome back</h1>
-
-          <p className="text-slate-500 mt-2">
-            Sign in to continue managing documents and support workflows
-          </p>
-
-          {SANDBOX && (
-            <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="sandbox-notice">
-              Local test copy: only the test account printed in the terminal works here, not your own account.
-            </p>
-          )}
-
-          {mustSetUp && (
-            <div className="mt-8 space-y-3">
-              <p className="text-sm text-slate-600">This system requires two-step sign-in. Set it up now, then log in again.</p>
-              <TwoStepSetup onDone={async () => { await clearSession(); setMustSetUp(false); setSecondStep(null); }} />
-            </div>
-          )}
-
-          {!mustSetUp && secondStep && (
-            <form onSubmit={handleCode} className="mt-8 space-y-5">
-              <label className="block text-sm font-semibold text-slate-700">
-                6-digit code from your authenticator app
-                <input inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(e) => setCode(e.target.value)}
-                  className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 text-slate-800 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20" />
-              </label>
-              <button type="submit" disabled={loading} className="w-full disabled:cursor-wait disabled:opacity-70 bg-linear-to-r from-slate-800 to-teal-600 text-white py-4 rounded-2xl font-semibold transition cursor-pointer">
-                {loading ? "Checking..." : "Verify code"}
-              </button>
-              <button type="button" onClick={() => { setSecondStep(null); setCode(""); }} className="text-sm text-teal-700 hover:text-teal-800">Use a different account</button>
-            </form>
-          )}
-
-          {!mustSetUp && !secondStep && <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-            <div className="relative">
-              <Mail className="absolute left-4 top-4 text-slate-400 w-5 h-5" />
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="Email Address"
-                className="w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-4 py-4 text-slate-800 placeholder:text-slate-400 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
-              />
-            </div>
-
-            <div className="relative">
-              <Lock className="absolute left-4 top-4 text-slate-400 w-5 h-5" />
-
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Password"
-                className="w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-14 py-4 text-slate-800 placeholder:text-slate-400 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-3 grid h-8 w-8 place-content-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-teal-600 hover:text-teal-600"
-              >
-                {showPassword ? (
-                  <EyeOff className="w-5 h-5" />
-                ) : (
-                  <Eye className="w-5 h-5" />
-                )}
-              </button>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full disabled:cursor-wait disabled:opacity-70 bg-linear-to-r from-slate-800 to-teal-600 text-white py-4 rounded-2xl font-semibold shadow-lg shadow-teal-600/20 hover:opacity-95 transition cursor-pointer"
-            >
-              {loading ? "Signing in..." : "Login"}
+      {!mustSetUp && !secondStep && (
+        <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-4">
+          <Field id="login-email" label="Email Address" icon={Mail} type="email" name="email" autoComplete="username" value={formData.email} onChange={handleChange} error={errors.email} attempt={attempt} />
+          <Field id="login-password" label="Password" icon={Lock} type={showPassword ? "text" : "password"} name="password" autoComplete="current-password" value={formData.password} onChange={handleChange} error={errors.password} attempt={attempt}>
+            <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"} className="field-action">
+              {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
             </button>
-          </form>}
+          </Field>
+          {problem}
+          <button type="submit" disabled={loading} className="btn btn-primary w-full">
+            {loading && spinner}{loading ? "Signing in..." : "Login"}
+          </button>
+        </form>
+      )}
 
-          <div className="mt-5 text-sm text-slate-500">
-            <Link to="/forgot-password" className="text-teal-700 hover:text-teal-800">
-              Forgot Password?
-            </Link>
-          </div>
-        </div>
+      <div className="muted mt-6 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <Link to="/forgot-password" className="auth-link">Forgot Password?</Link>
+        <Link to="/help" className="auth-link lg:hidden">Help</Link>
       </div>
-    </div>
+    </AuthShell>
   );
 }
