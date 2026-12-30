@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/kd-logo.jpeg" />
+    <link rel="icon" type="image/png" href="/kd-logo-mark.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>HRMS</title>
     <script>
@@ -15,7 +15,16 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the application has loaded, so the page is never blank. -->
+      <style>
+        .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font: 500 14px system-ui, sans-serif; color: #475569; }
+        .dark .boot { color: #cbd5e1; background: #0b1220; }
+        </style>
+      <div class="boot" role="status">
+        <p>Loading HRMS…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

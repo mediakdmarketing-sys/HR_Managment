@@ -1,3 +1,4 @@
+import { UPLOAD_RULES, validateUpload } from "../utils/fileValidation.js";
 import * as leaveService from "../services/leaveService.js";
 
 export const listLeavePolicies = async (req, res) => {
@@ -9,24 +10,6 @@ export const listLeavePolicies = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Could not load leave policies.",
-    });
-  }
-};
-
-export const addLeavePolicy = async (req, res) => {
-  try {
-    const policy = await leaveService.createLeavePolicy({
-      name: req.body?.name,
-      createdBy: req.user.id,
-    });
-    return res.status(201).json({ success: true, data: policy });
-  } catch (error) {
-    const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
-    if (statusCode === 500) console.error("Could not save leave policy.", error);
-    return res.status(statusCode).json({
-      success: false,
-      message:
-        statusCode === 500 ? "Could not save leave policy." : error.message,
     });
   }
 };
@@ -81,30 +64,13 @@ export const createLeave = async (req, res) => {
       attachmentData,
       attachmentMime,
     } = req.body || {};
+    // The type and bytes stored are the verified ones, not what the request claimed.
+    let verified = null;
     if (attachmentData) {
-      const allowedAttachmentTypes = [
-        "application/pdf",
-        "image/png",
-        "image/jpeg",
-      ];
-      if (
-        typeof attachmentData !== "string" ||
-        !attachment ||
-        !allowedAttachmentTypes.includes(attachmentMime)
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Only PDF, PNG and JPEG attachments are allowed",
-        });
-      }
-      if (
-        attachmentData.length > 7_000_000 ||
-        Buffer.from(attachmentData, "base64").length > 5 * 1024 * 1024
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Attachment must be 5 MB or smaller",
-        });
+      try {
+        verified = validateUpload({ fileName: attachment, contentType: attachmentMime, base64: attachmentData }, UPLOAD_RULES.leaveAttachment);
+      } catch (invalidFile) {
+        return res.status(400).json({ success: false, message: invalidFile.message });
       }
     }
     const request = await leaveService.createLeaveRequest({
@@ -116,9 +82,9 @@ export const createLeave = async (req, res) => {
       days: req.body?.days,
       reason: req.body?.reason,
       sourceReference: req.body?.sourceReference,
-      attachment,
-      attachmentData,
-      attachmentMime,
+      attachment: verified ? attachment : undefined,
+      attachmentData: verified?.bytes.toString("base64"),
+      attachmentMime: verified?.contentType,
       createdBy: req.user.id,
     });
     return res.status(201).json({ success: true, data: request });
@@ -140,6 +106,7 @@ export const importLeaveCsv = async (req, res) => {
       sourceName: req.body?.sourceName,
       dateFormat: req.body?.dateFormat,
       createdBy: req.user.id,
+      dryRun: req.body?.dryRun === true,
     });
     return res.json({ success: true, data: result });
   } catch (error) {
@@ -178,10 +145,13 @@ export const downloadLeaveAttachment = async (req, res) => {
     if (!attachment) {
       return res.status(404).json({ success: false, message: "Attachment not found" });
     }
-    res.setHeader("Content-Type", attachment.mime);
+    // Only PDF and images are shown in the page; anything else (an older upload may say it is
+    // HTML) is sent as a plain download.
+    const preview = ["application/pdf", "image/png", "image/jpeg"].includes(attachment.mime);
+    res.setHeader("Content-Type", preview ? attachment.mime : "application/octet-stream");
     res.setHeader(
       "Content-Disposition",
-      `inline; filename="${encodeURIComponent(attachment.name)}"`,
+      `${preview ? "inline" : "attachment"}; filename="${encodeURIComponent(attachment.name)}"`,
     );
     return res.send(attachment.buffer);
   } catch (error) {

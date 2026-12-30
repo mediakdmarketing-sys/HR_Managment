@@ -1,3 +1,4 @@
+import { formatDateTime } from "./userTime.js";
 // Mail Inbox helpers. Messages are ordered by when they were received (not when the
 // server stored them), newest first; invalid or missing dates sort last.
 const timeOf = (mail) => {
@@ -10,5 +11,5 @@ export const sortMailInbox = (rows) =>
 
 export const formatMailReceived = (mail) => {
   const time = timeOf(mail);
-  return Number.isFinite(time) ? new Date(time).toLocaleString() : "";
+  return Number.isFinite(time) ? formatDateTime(time) : "";
 };

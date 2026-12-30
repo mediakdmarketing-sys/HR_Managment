@@ -20,8 +20,10 @@ export const createUser = (userData) => {
   return axios.post(API, userData);
 };
 
-export const importEmployeesCsv = (content) =>
-  axios.post(`${API}/import`, { content });
+// `joiningDateSource` is the one common source for every joining date in the file (3A.2); `fileName`
+// is recorded in the audit trail (the name only, never the contents).
+export const importEmployeesCsv = (content, { dryRun = false, joiningDateSource, fileName } = {}) =>
+  axios.post(`${API}/import`, { content, ...(dryRun ? { dryRun: true } : {}), ...(joiningDateSource ? { joiningDateSource } : {}), ...(fileName ? { fileName } : {}) });
 
 export const getUserById = (id) => axios.get(`${API}/${id}`);
 
@@ -41,3 +43,10 @@ export const getEmployeeDocuments = (id) => axios.get(`${API}/${id}/documents`);
 export const uploadEmployeeDocument = (id, payload) => axios.post(`${API}/${id}/documents`, payload);
 export const deleteEmployeeDocument = (id, docId) => axios.delete(`${API}/${id}/documents/${docId}`);
 export const downloadEmployeeDocument = (id, docId) => axios.get(`${API}/${id}/documents/${docId}/download`);
+
+// Employee profile photos managed from the employee's record (HR).
+export const getProfilePhotos = (ids) => axios.get(`${API}/photos`, { params: { ids: ids.join(",") } });
+export const saveEmployeePhoto = (id, photo) => axios.put(`${API}/${encodeURIComponent(id)}/photo`, photo);
+export const removeEmployeePhoto = (id) => axios.delete(`${API}/${encodeURIComponent(id)}/photo`);
+export const getEmploymentEnd = (id) => axios.get(`${API}/${id}/employment-end`);
+export const saveEmploymentEnd = (id, data) => axios.put(`${API}/${id}/employment-end`, data);

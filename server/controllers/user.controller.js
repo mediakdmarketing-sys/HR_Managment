@@ -1,3 +1,5 @@
+import { getEmploymentEnd, setEmploymentEnd } from "../services/employmentEndService.js";
+import { isEmployeeId, MAX_PHOTO_IDS, validatePhoto } from "../utils/profilePhoto.js";
 import * as userService
 from "../services/userService.js";
 import { logAudit } from "../services/auditService.js";
@@ -6,6 +8,10 @@ import {
   isRecentlyAuthenticated,
   maskAccountNumber,
 } from "../utils/employeeDirectory.js";
+import { hasPermission } from "../utils/permissions.js";
+
+// Who did it, for the audit trail: the HR account's id and name.
+const actorOf = (req) => ({ id: req.user?.id || "", name: req.user?.name || req.user?.email || "" });
 
 // Account numbers leave the server in full only through the reauthenticated HR endpoint.
 const canSeeBank = (employeeId, viewer) => viewer.role === "HR" || employeeId === viewer.id;
@@ -80,6 +86,9 @@ export const getEmployeeOptions = async (req, res) => {
 
 export const createUser = async (req, res) => {
   try {
+    if (String(req.body?.role || "").trim() === "HR" && !hasPermission(req.user, "accounts")) {
+      return res.status(403).json({ success: false, code: "PERMISSION_REQUIRED", message: "Your account cannot give HR access." });
+    }
     if (
       Object.prototype.hasOwnProperty.call(req.body || {}, "password") ||
       Object.prototype.hasOwnProperty.call(req.body || {}, "uid")
@@ -90,7 +99,7 @@ export const createUser = async (req, res) => {
       });
     }
 
-    const user = await userService.createUserService(req.body || {});
+    const user = await userService.createUserService(req.body || {}, { joiningDateSource: req.body?.joiningDateSource, actor: actorOf(req), arrival: "manual" });
     return res.status(201).json({
       success: true,
       data: forViewer(user, req.user),
@@ -107,7 +116,13 @@ export const createUser = async (req, res) => {
 
 export const importEmployeesCsv = async (req, res) => {
   try {
-    const result = await userService.importEmployeesCsvService(req.body?.content);
+    const result = await userService.importEmployeesCsvService(req.body?.content, {
+      dryRun: req.body?.dryRun === true,
+      canAssignHr: hasPermission(req.user, "accounts"),
+      joiningDateSource: req.body?.joiningDateSource,
+      fileName: req.body?.fileName,
+      actor: actorOf(req),
+    });
     return res.status(200).json({ success: true, data: result });
   } catch (error) {
     const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
@@ -176,6 +191,33 @@ export const getAccountNumber = async (req, res) => {
   }
 };
 
+// For HR users with a limited permission list (utils/permissions.js): bank account numbers need
+// payroll access, and changing someone's status, or who is HR, needs account management.
+const accountChangeRefusal = async (req, body) => {
+  if (body.accountNumber !== undefined && !hasPermission(req.user, "payroll")) {
+    return "Your account does not have access to bank details.";
+  }
+  if (hasPermission(req.user, "accounts") || (body.role === undefined && body.status === undefined)) return null;
+  const current = await userService.getUserByIdService(req.params.id);
+  if (!current) return null;
+  const changed = (field) => body[field] !== undefined && String(body[field]).trim() !== String(current[field] ?? "").trim();
+  if (changed("status")) return "Your account cannot change an employee's status.";
+  if (changed("role") && [current.role, String(body.role).trim()].includes("HR")) return "Your account cannot change who has HR access.";
+  return null;
+};
+
+const endDateAnswer = async (res, work) => {
+  try {
+    return res.status(200).json({ success: true, data: await work() });
+  } catch (error) {
+    const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+    if (statusCode === 500) console.error("Could not read or save the employment end date.");
+    return res.status(statusCode).json({ success: false, message: statusCode === 500 ? "Could not read or save the employment end date." : error.message });
+  }
+};
+export const readEmploymentEnd = (req, res) => endDateAnswer(res, () => getEmploymentEnd(req.params.id));
+export const saveEmploymentEnd = (req, res) => endDateAnswer(res, () => setEmploymentEnd(req.params.id, req.body, actorOf(req)));
+
 export const updateUser = async (req, res) => {
   try {
     const body = { ...(req.body || {}) };
@@ -191,7 +233,9 @@ export const updateUser = async (req, res) => {
     if (validationError) {
       return res.status(400).json({ success: false, message: validationError });
     }
-    const user = await userService.updateUserService(req.params.id, body, req.user.name || req.user.email);
+    const refused = await accountChangeRefusal(req, body);
+    if (refused) return res.status(403).json({ success: false, code: "PERMISSION_REQUIRED", message: refused });
+    const user = await userService.updateUserService(req.params.id, body, req.user.name || req.user.email, { actor: actorOf(req), joiningDateSource: body.joiningDateSource });
     if (!user) {
       return res.status(404).json({ success: false, message: "Employee not found" });
     }
@@ -218,44 +262,68 @@ export const disableUser = async (req, res) => {
     return res.status(error.statusCode || 500).json({ success: false, message: error.message });
   }
 };
-// Photos are resized in the browser (256 px JPEG), so they are only a few tens of KB.
-const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_PHOTO_BASE64 = 400_000;
+// ---- Profile photos (HR sessions only; see utils/profilePhoto.js for the checks) ----
+const photoError = (res, error, fallback) => {
+  const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+  if (statusCode === 500) console.error(fallback);
+  return res.status(statusCode).json({ success: false, message: statusCode === 500 ? fallback : error.message });
+};
+const performer = (user) => user?.name || user?.email || "HR";
 
 export const getProfilePhoto = async (req, res) => {
   try {
     const photo = await userService.getProfilePhotoService(req.params.id);
     return res.status(200).json({ success: true, data: photo });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return photoError(res, error, "Could not load the profile photo.");
   }
 };
 
-// Profile photo operations remain available only to authenticated HR sessions.
-export const saveProfilePhoto = async (req, res) => {
+// Photos for a list of employees in one request: { employeeId: { mime, data } }.
+export const getProfilePhotos = async (req, res) => {
   try {
-    const { mime, data } = req.body;
-    if (!PHOTO_TYPES.includes(mime) || typeof data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
-      return res.status(400).json({ success: false, message: "Upload a JPEG, PNG or WebP image" });
+    const ids = [...new Set(String(req.query.ids || "").split(",").filter(Boolean))];
+    if (ids.length > MAX_PHOTO_IDS || !ids.every(isEmployeeId)) {
+      return res.status(400).json({ success: false, message: `Ask for up to ${MAX_PHOTO_IDS} employees at a time` });
     }
-    if (data.length > MAX_PHOTO_BASE64) {
-      return res.status(400).json({ success: false, message: "The image is too large" });
-    }
-    await userService.saveProfilePhotoService(req.user.id, { mime, data });
-    return res.status(200).json({ success: true, data: { mime, data } });
+    const photos = await Promise.all(ids.map((id) => userService.getProfilePhotoService(id)));
+    return res.status(200).json({ success: true, data: Object.fromEntries(ids.map((id, index) => [id, photos[index]]).filter(([, photo]) => photo)) });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return photoError(res, error, "Could not load profile photos.");
   }
 };
 
-export const removeProfilePhoto = async (req, res) => {
+// Stores (or replaces) one employee's photo. One document write: if it fails, the earlier
+// photo is untouched.
+const storePhoto = async (req, res, employeeId) => {
   try {
-    await userService.removeProfilePhotoService(req.user.id);
+    const photo = validatePhoto(req.body);
+    if (!(await userService.getUserByIdService(employeeId))) {
+      return res.status(404).json({ success: false, message: "Employee not found" });
+    }
+    await userService.saveProfilePhotoService(employeeId, photo);
+    await logAudit({ action: "PROFILE_PHOTO_UPDATED", employeeId, performedBy: performer(req.user) });
+    return res.status(200).json({ success: true, data: photo });
+  } catch (error) {
+    return photoError(res, error, "Could not save the profile photo.");
+  }
+};
+const deletePhoto = async (req, res, employeeId) => {
+  try {
+    await userService.removeProfilePhotoService(employeeId);
+    await logAudit({ action: "PROFILE_PHOTO_REMOVED", employeeId, performedBy: performer(req.user) });
     return res.status(200).json({ success: true });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return photoError(res, error, "Could not remove the profile photo.");
   }
 };
+
+// The signed-in user's own photo.
+export const saveProfilePhoto = (req, res) => storePhoto(req, res, req.user.id);
+export const removeProfilePhoto = (req, res) => deletePhoto(req, res, req.user.id);
+// Any employee's photo, from their record.
+export const saveEmployeePhoto = (req, res) => storePhoto(req, res, req.params.id);
+export const removeEmployeePhoto = (req, res) => deletePhoto(req, res, req.params.id);
 
 // ==========================================
 // Employee Personnel Documents Handlers
@@ -298,8 +366,9 @@ export const uploadEmployeeDocument = async (req, res) => {
 
 export const deleteEmployeeDocument = async (req, res) => {
   try {
-    const { docId } = req.params;
-    await userService.deleteEmployeeDocumentService(docId, req.user.name || req.user.email);
+    const { id, docId } = req.params;
+    const deleted = await userService.deleteEmployeeDocumentService(docId, req.user.name || req.user.email, id);
+    if (!deleted) return res.status(404).json({ success: false, message: "Document not found" });
     return res.status(200).json({ success: true, message: "Document deleted" });
   } catch (error) {
     return res.status(error.statusCode || 500).json({ success: false, message: error.message });
@@ -308,8 +377,8 @@ export const deleteEmployeeDocument = async (req, res) => {
 
 export const downloadEmployeeDocument = async (req, res) => {
   try {
-    const { docId } = req.params;
-    const doc = await userService.getEmployeeDocumentService(docId);
+    const { id, docId } = req.params;
+    const doc = await userService.getEmployeeDocumentService(docId, id, req.user.name || req.user.email);
     if (!doc) {
       return res.status(404).json({ success: false, message: "Document not found" });
     }

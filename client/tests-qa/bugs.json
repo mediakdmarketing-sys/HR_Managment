@@ -1,0 +1,151 @@
+[
+  {
+    "id": "B-001",
+    "title": "A job with no title could be saved",
+    "module": "Recruitment & Jobs",
+    "severity": "Medium",
+    "status": "Fixed - retested",
+    "cases": [
+      "REC-001"
+    ],
+    "steps": "1. Sign in as HR\n2. POST /api/recruitment/data/recruitmentJobs with an empty body {}\n3. Open Recruitment > Jobs",
+    "expected": "Refused: a job needs a title",
+    "actual": "201 Created. A blank, untitled job appeared in the list.",
+    "fix": "server/services/recruitmentService.js now refuses a job whose title is empty or only spaces (400 'A job needs a title').",
+    "retest": "REC-001 passes: empty body and blank title both return 400 and no job is created.",
+    "evidence": "REC-001"
+  },
+  {
+    "id": "B-002",
+    "title": "A payroll save with a missing rate was stored as 0",
+    "module": "Payroll & Salary",
+    "severity": "Medium",
+    "status": "Fixed - retested",
+    "cases": [
+      "PAY-002B"
+    ],
+    "steps": "1. PUT /api/payroll/EMP002/2026-12 with fullDays 5 and no fullDayRate\n2. Read the saved record",
+    "expected": "Refused: the rate is required",
+    "actual": "200. The server stored fullDayRate 0 and the month's total as 0, silently.",
+    "fix": "server/controllers/payroll.controller.js now requires all seven entry values (the payroll dialog always sends all seven).",
+    "retest": "PAY-002B passes: the save is refused with 'Full day rate is required'. Server unit suite still 995/995.",
+    "evidence": "PAY-002B"
+  },
+  {
+    "id": "B-003",
+    "title": "A candidate could be saved with an email that is not an email address",
+    "module": "Recruitment & Jobs",
+    "severity": "Medium",
+    "status": "Fixed - retested",
+    "cases": [
+      "REC-006"
+    ],
+    "steps": "1. POST /api/recruitment/data/recruitmentCandidates with email 'bad'",
+    "expected": "Refused with a clear message",
+    "actual": "201 Created with email 'bad'. Later email sends to this candidate would fail.",
+    "fix": "server/services/recruitmentService.js now checks the email format when HR (not mailbox intake) adds a candidate.",
+    "retest": "REC-006 passes: 'bad' returns 400; a duplicate email still returns 409.",
+    "evidence": "REC-006"
+  },
+  {
+    "id": "B-004",
+    "title": "After logout, pressing Back could show the signed-in HR page again",
+    "module": "Authentication & Roles",
+    "severity": "High",
+    "status": "Fixed - retested",
+    "cases": [
+      "AUTH-014"
+    ],
+    "steps": "1. Sign in as HR\n2. Open Employee Management\n3. Log out\n4. Press the browser's Back button straight away",
+    "expected": "The login page (no HR data)",
+    "actual": "About 1 time in 3 the Employee Management page (with the employee list) was on screen at /employees although the session was already cleared. Found as a flaky failure of AUTH-014; reproduced 5 times in 16 runs.",
+    "fix": "client/src/components/ProtectedRoute.jsx now re-checks the sign-in on every browser history move (popstate) and when a page is restored from the back/forward cache.",
+    "retest": "AUTH-014 repeated 24 times: 24 passed (it failed 2 of 8 and 4 of 16 before the fix).",
+    "evidence": "AUTH-014"
+  },
+  {
+    "id": "F-005",
+    "title": "Finance role can be assigned but cannot sign in; payroll route allowance for Finance is unreachable",
+    "module": "Authentication & Roles",
+    "severity": "Low",
+    "status": "Open - decision needed",
+    "cases": [
+      "API-021"
+    ],
+    "steps": "1. Add an employee with role Finance\n2. Try to sign in as that account\n3. Read server/routes/payroll.route.js (authorize HR and Finance)",
+    "expected": "Either Finance can use the payroll screens, or the Finance role is not offered",
+    "actual": "Only active HR accounts may sign in, so Finance accounts get 'This account does not have access to the HR system' and the Finance allowance on the payroll route can never be used.",
+    "fix": "Not changed: it is a product decision (give Finance access, or remove the role option).",
+    "retest": "-",
+    "evidence": "API-021"
+  },
+  {
+    "id": "O-006",
+    "title": "Marking an unknown or another user's notification as read answers 200",
+    "module": "Notifications & Settings",
+    "severity": "Low",
+    "status": "Observation - no leak",
+    "cases": [
+      "NOT-002"
+    ],
+    "steps": "1. PATCH /api/notifications/not-a-real-id/read as an HR user",
+    "expected": "404",
+    "actual": "200 with no effect (ownership is checked in the service, so nothing is changed or leaked).",
+    "fix": "Not changed. Optional tidy-up: answer 404.",
+    "retest": "-",
+    "evidence": ""
+  },
+  {
+    "id": "O-007",
+    "title": "Attendance rows with clock-out before clock-in are accepted as overnight",
+    "module": "Attendance",
+    "severity": "Low",
+    "status": "By design - HR review",
+    "cases": [
+      "ATT-002"
+    ],
+    "steps": "1. Dry-run an import row with clock-in 5:00 PM and clock-out 8:00 AM",
+    "expected": "Flagged",
+    "actual": "Ready, but flagged 'Needs HR review: Clock Out is earlier in the day than Clock In, so it was read as the next day'. This matches the overnight shift rule (New York time).",
+    "fix": "None needed.",
+    "retest": "-",
+    "evidence": ""
+  },
+  {
+    "id": "O-008",
+    "title": "One console error ERR_NAME_NOT_RESOLVED on Settings > Reminders (tablet size)",
+    "module": "UI & Responsive",
+    "severity": "Low",
+    "status": "Not reproduced",
+    "cases": [
+      "RESP-12-T"
+    ],
+    "steps": "1. Open /settings/reminders at 820x1180",
+    "expected": "No console error",
+    "actual": "One 'Failed to load resource: net::ERR_NAME_NOT_RESOLVED' appeared once in the first walk. It looks like an outside address (font or image) that the offline sandbox cannot reach; it did not repeat at desktop or mobile size.",
+    "fix": "Not changed. Check the page's outside links when online.",
+    "retest": "Final responsive run (149 cases): no console errors on any page, including RESP-12-T. Treat as a one-off outside-address lookup in the offline sandbox.",
+    "evidence": "RESP-12-T"
+  },
+  {
+    "id": "O-009",
+    "title": "A few elements extend past the screen edge without causing sideways scrolling",
+    "module": "UI & Responsive",
+    "severity": "Low",
+    "status": "Open - cosmetic review",
+    "cases": [
+      "RESP-01-D",
+      "RESP-01-T",
+      "RESP-01-M",
+      "RESP-24-D",
+      "RESP-24-T",
+      "RESP-24-M"
+    ],
+    "steps": "1. Open the Dashboard or Expense Tracker at 1440, 820 or 390 px wide\n2. Measure elements whose right edge is beyond the window and that are not inside a scrolling area",
+    "expected": "Nothing wider than the screen",
+    "actual": "One element on the Dashboard and Expense Tracker (all sizes), one on Settings > Employees at 390 px and 1-2 on Bulk send (tablet, phone). The page itself never scrolled sideways (overflow 0 px on all 149 pages), so it is probably clipped decoration or an off-screen animation start.",
+    "fix": "Not changed. A designer should look at those pages once.",
+    "retest": "-",
+    "evidence": "RESP-01-D-1-Desktop.png"
+  }
+]

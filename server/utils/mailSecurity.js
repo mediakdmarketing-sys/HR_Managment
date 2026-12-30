@@ -43,24 +43,49 @@ export const redactJsonResponses = (req, res, next) => {
 
 // recruitmentSettings records that hold mailbox configuration or sync state. They are
 // managed only through the validated /email/* endpoints, never the generic data API.
-export const PROTECTED_SETTINGS_KEYS = new Set(["recruitment_email_config", "email_sync_status"]);
+export const PROTECTED_SETTINGS_KEYS = new Set(["recruitment_email_config", "email_sync_status", "email_sender_accounts"]);
+// Acknowledgement question sets are validated and saved only through /ack-questions.
+const protectedMessage = (key) => (PROTECTED_SETTINGS_KEYS.has(key)
+  ? "Recruitment email settings can only be changed from the email settings page"
+  : typeof key === "string" && key.startsWith("ack_questions_") ? "Acknowledgement questions can only be changed from the acknowledgement settings page" : null);
+
+// Records the server reads back as configuration (templates, automation, reminders, question
+// sets, mailbox) have their own validated endpoints. The generic API may only hold other,
+// small settings records.
+const SERVER_MANAGED_KEY = /^(template_|recruitment_|email_|ack_questions_)/i;
+const SETTING_KEY = /^[A-Za-z0-9_.-]{1,100}$/;
+const MAX_SETTING_CHARS = 20_000;
 
 // Returns an error for a generic-API write that must be refused, or null when allowed.
-export const checkGenericSettingsWrite = ({ collectionName, existing = null, payload = null }) => {
+export const checkGenericSettingsWrite = ({ collectionName, id = null, existing = null, payload = null }) => {
   if (collectionName !== "recruitmentSettings") return null;
   const refuse = (message) =>
     Object.assign(new Error(message), { code: "PROTECTED_SETTING" });
-  if (existing && PROTECTED_SETTINGS_KEYS.has(existing.key)) {
-    return refuse("Recruitment email settings can only be changed from the email settings page");
+  if (existing && protectedMessage(existing.key)) {
+    return refuse(protectedMessage(existing.key));
   }
-  if (payload && PROTECTED_SETTINGS_KEYS.has(payload.key)) {
-    return refuse("Recruitment email settings can only be changed from the email settings page");
+  if (payload && protectedMessage(payload.key)) {
+    return refuse(protectedMessage(payload.key));
   }
   if (payload && containsSecretKeys(payload)) {
     return refuse("Credentials cannot be stored through the generic recruitment API");
   }
+  if ([id, existing?.key, payload?.key].some((key) => typeof key === "string" && SERVER_MANAGED_KEY.test(key))) {
+    return refuse("These settings can only be changed from their own settings page");
+  }
+  if (payload && payload.key !== undefined && !(typeof payload.key === "string" && SETTING_KEY.test(payload.key))) {
+    return refuse("A setting key may contain only letters, numbers, dots, hyphens and underscores");
+  }
+  if (payload && JSON.stringify(payload).length > MAX_SETTING_CHARS) {
+    return refuse("That setting is too large");
+  }
   return null;
 };
+
+// Exactly one plain mailbox address: no lists, groups, display names or line breaks.
+const SINGLE_EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/;
+export const isSingleEmailAddress = (value) =>
+  typeof value === "string" && value.trim().length <= 254 && SINGLE_EMAIL.test(value.trim());
 
 const normalizeHost = (host) => String(host || "").trim().toLowerCase().replace(/\.$/, "");
 const normalizeUser = (user) => String(user || "").trim().toLowerCase();
@@ -86,8 +111,19 @@ const targetOf = ({ host, port, secure, user }, defaultPort) => ({
 // mandatory (the connection fails before login if the server does not offer it).
 // Certificate verification is always left on.
 const TLS_POLICY = { minVersion: "TLSv1.2", rejectUnauthorized: true };
-export const imapTlsOptions = ({ secure }) =>
-  secure ? { secure: true, tls: TLS_POLICY } : { secure: false, doSTARTTLS: true, tls: TLS_POLICY };
+// The two standard IMAP ports only work one way: 993 is SSL/TLS from the first byte, 143 starts
+// plain and upgrades with STARTTLS. A saved "SSL/TLS" tick that disagrees with the port can
+// never connect (the server stays silent until the client gives up), so the port decides.
+// Either way the connection is encrypted; this never lowers security.
+export const imapSecureFor = ({ secure, port }) => {
+  const number = Number(port);
+  if (number === 993) return true;
+  if (number === 143) return false;
+  return Boolean(secure);
+};
+export const describeImapSecurity = (config) => (imapSecureFor(config) ? "SSL/TLS" : "STARTTLS");
+export const imapTlsOptions = (config) =>
+  imapSecureFor(config) ? { secure: true, tls: TLS_POLICY } : { secure: false, doSTARTTLS: true, tls: TLS_POLICY };
 export const smtpTlsOptions = ({ secure }) =>
   secure ? { secure: true, tls: TLS_POLICY } : { secure: false, requireTLS: true, tls: TLS_POLICY };
 

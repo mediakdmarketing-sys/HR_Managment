@@ -1,21 +1,17 @@
+import { flagPayrollReview } from "./payrollReviewFlags.js";
+import { approverIdOf } from "../utils/leaveApprover.js";
 import { firestore, storageBucket } from "../config/firebase.js";
-import {
-  DEFAULT_LEAVE_POLICIES,
-  customLeavePolicyId,
-  isDefaultLeavePolicyName,
-  mergeLeavePolicies,
-  normalizeLeavePolicyName,
-  validateLeavePolicyName,
-} from "../utils/leavePolicy.js";
-import {
-  calculateLeaveRequestAllocation,
-} from "../utils/leaveBalance.js";
+import { LEAVE_TYPES, isCulturalLeave } from "../utils/leavePolicy.js";
+import { officialToday } from "../utils/officialTime.js";
+import { allocationFor } from "../utils/leaveEntitlement.js";
 import {
   createValidatedLeaveRequest,
+  findOverlappingLeave,
   formatLeaveNumber,
   isDuplicateLeaveRequest,
   leaveRequestIdentity,
   nextLeaveNumber,
+  overlapMessage,
   processLeaveCsv,
 } from "../utils/leaveRequestImport.js";
 
@@ -23,7 +19,12 @@ const leaves = firestore.collection("leaveRequests");
 const leaveRequestCounters = firestore.collection("leaveRequestCounters");
 const employees = firestore.collection("employees");
 const notifications = firestore.collection("notifications");
-const leavePolicies = firestore.collection("leavePolicies");
+
+const rowsOf = (snapshot) => snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
+const allocationOf = (request, employee, leaveSnapshot) => ({
+  employeeId: employee.id,
+  ...allocationFor({ request, requests: rowsOf(leaveSnapshot), joiningDate: employee.joiningDate || "" }),
+});
 
 const httpError = (statusCode, message) =>
   Object.assign(new Error(message), { statusCode });
@@ -33,13 +34,13 @@ const employeeById = async (id) => {
   return snapshot.exists ? { id: snapshot.id, ...snapshot.data() } : null;
 };
 
-export const getLeavePolicies = async () => {
-  const snapshot = await leavePolicies.get();
-  const savedPolicies = snapshot.docs.map((document) => ({
-    ...document.data(),
-    id: document.id,
-  }));
-  return mergeLeavePolicies(savedPolicies);
+// Fixed by company policy. Types HR saved in the past stay in the database but are no longer offered.
+export const getLeavePolicies = async () => LEAVE_TYPES;
+
+// Ordinary leave is approved in advance or not at all. A cultural holiday approved late is simply unpaid.
+const checkAdvanceApproval = (request) => {
+  if (isCulturalLeave(request.type) || String(request.startDate) > officialToday()) return;
+  throw httpError(409, "Personal Leave must be approved before it starts. This request can only be rejected; the day stays unpaid.");
 };
 
 export const getLeaveEmployeesForHR = async () => {
@@ -62,101 +63,15 @@ export const getLeaveAllocationPreview = async (id, reviewer) => {
     throw httpError(409, "Only pending leave requests can be previewed.");
   }
 
-  const [employee, policySnapshot, leaveSnapshot] = await Promise.all([
+  const [employee, leaveSnapshot] = await Promise.all([
     employeeById(request.employeeId),
-    leavePolicies.get(),
     leaves.where("employeeId", "==", request.employeeId).get(),
   ]);
   if (!employee) throw httpError(404, "Employee not found");
-  if (!canReviewRequest(request, employee, reviewer)) return null;
+  if (!canReviewRequest(request, employee, reviewer, await approverFor(employee))) return null;
+  checkAdvanceApproval(request);
 
-  const policies = mergeLeavePolicies(
-    policySnapshot.docs.map((document) => ({
-      ...document.data(),
-      id: document.id,
-    })),
-  );
-  const leaveRequests = leaveSnapshot.docs.map((document) => ({
-    ...document.data(),
-    id: document.id,
-  }));
-  return {
-    employeeName: employee.name || "",
-    ...calculateLeaveRequestAllocation({
-      request,
-      employee,
-      policies,
-      leaveRequests,
-    }),
-  };
-};
-
-export const createLeavePolicy = async ({ name, createdBy }) => {
-  const validated = validateLeavePolicyName(name);
-  if (validated.error) throw httpError(400, validated.error);
-
-  const { name: normalizedDisplayName, normalizedName } = validated.value;
-  const policyId = customLeavePolicyId(normalizedName);
-  const policyReference = leavePolicies.doc(policyId);
-  const defaultReferences = DEFAULT_LEAVE_POLICIES.map((policy) =>
-    leavePolicies.doc(policy.id),
-  );
-  const createdAt = new Date().toISOString();
-
-  try {
-    return await firestore.runTransaction(async (transaction) => {
-      const [existingPolicies, existingCustom, ...existingDefaults] =
-        await Promise.all([
-          transaction.get(leavePolicies),
-          transaction.get(policyReference),
-          ...defaultReferences.map((reference) => transaction.get(reference)),
-        ]);
-      const duplicate = existingPolicies.docs.some(
-        (document) =>
-          normalizeLeavePolicyName(document.data().name) === normalizedName,
-      );
-      if (
-        isDefaultLeavePolicyName(normalizedName) ||
-        duplicate ||
-        existingCustom.exists
-      ) {
-        throw httpError(409, "This leave type already exists.");
-      }
-
-      DEFAULT_LEAVE_POLICIES.forEach((policy, index) => {
-        if (!existingDefaults[index].exists) {
-          transaction.create(defaultReferences[index], {
-            ...policy,
-            isDefault: true,
-            createdAt,
-            createdBy,
-          });
-        }
-      });
-
-      const newPolicy = {
-        id: policyId,
-        name: normalizedDisplayName,
-        days: 0,
-        carryForward: 0,
-        isDefault: false,
-        createdAt,
-        createdBy,
-      };
-      transaction.create(policyReference, newPolicy);
-      return newPolicy;
-    });
-  } catch (error) {
-    if (error.statusCode) throw error;
-    if (
-      error.code === 6 ||
-      error.code === "6" ||
-      error.code === "already-exists"
-    ) {
-      throw httpError(409, "This leave type already exists.");
-    }
-    throw error;
-  }
+  return { employeeName: employee.name || "", ...allocationOf(request, employee, leaveSnapshot) };
 };
 
 const serialize = (snapshot, employee) => ({
@@ -173,15 +88,22 @@ const attachments = firestore.collection("leaveAttachments");
 const CHUNK_SIZE = 900 * 1024;
 
 // HR can review every request except their own; nobody can review their own request.
-const canReviewRequest = (request, employee, user) => {
+// `approverId` is the employee ID of the assigned team lead: a matching name alone gives no right.
+const canReviewRequest = (request, employee, user, approverId) => {
   if (request.employeeId === user.id) return false;
   if (user.role === "HR") return true;
   if (employee?.role === "HR") return user.role === "Manager";
-  return user.role === "HR" || employee?.assignedTeamLead === user.name;
+  return Boolean(approverId) && approverId === user.id;
 };
 
-const canAccessRequest = (request, employee, user) =>
-  request.employeeId === user.id || canReviewRequest(request, employee, user);
+const canAccessRequest = (request, employee, user, approverId) =>
+  request.employeeId === user.id || canReviewRequest(request, employee, user, approverId);
+
+const approverFor = async (employee) => {
+  if (!employee?.assignedTeamLead) return "";
+  const snapshot = await employees.where("name", "==", employee.assignedTeamLead).get();
+  return approverIdOf(employee, rowsOf(snapshot));
+};
 
 export const getLeaveRequests = async (user) => {
   const [leaveSnapshot, employeeSnapshot] = await Promise.all([
@@ -189,12 +111,13 @@ export const getLeaveRequests = async (user) => {
     employees.get(),
   ]);
   const employeeMap = new Map(employeeSnapshot.docs.map((doc) => [doc.id, { id: doc.id, ...doc.data() }]));
-  const current = employeeMap.get(user.id);
+  const people = [...employeeMap.values()];
   return leaveSnapshot.docs
     .map((doc) => serialize(doc, employeeMap.get(doc.data().employeeId)))
-    .filter((request) =>
-      canAccessRequest(request, employeeMap.get(request.employeeId), { ...user, name: current?.name }),
-    )
+    .filter((request) => {
+      const employee = employeeMap.get(request.employeeId);
+      return canAccessRequest(request, employee, user, approverIdOf(employee, people));
+    })
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 };
 
@@ -214,14 +137,12 @@ const createRequestIfAbsent = async (candidate, createdBy, attachment = {}) => {
       employeeSnapshot,
       identitySnapshot,
       existingSnapshot,
-      policySnapshot,
       counterSnapshot,
     ] =
       await Promise.all([
         transaction.get(employeeReference),
         transaction.get(reference),
         transaction.get(leaves.where("employeeId", "==", candidate.employeeId)),
-        transaction.get(leavePolicies.doc(candidate.policyId)),
         transaction.get(counterReference),
       ]);
     if (!employeeSnapshot.exists || employeeSnapshot.data().status !== "Active") {
@@ -234,18 +155,8 @@ const createRequestIfAbsent = async (candidate, createdBy, attachment = {}) => {
     ) {
       throw httpError(409, "The employee record changed. Reload the employee list and try again.");
     }
-    if (
-      policySnapshot.exists &&
-      normalizeLeavePolicyName(policySnapshot.data().name) !==
-        normalizeLeavePolicyName(candidate.type)
-    ) {
-      throw httpError(409, "The leave policy changed. Reload policies and try again.");
-    }
-    if (
-      !policySnapshot.exists &&
-      !DEFAULT_LEAVE_POLICIES.some((policy) => policy.id === candidate.policyId)
-    ) {
-      throw httpError(422, "The selected leave policy no longer exists.");
+    if (!LEAVE_TYPES.some((type) => type.id === candidate.policyId)) {
+      throw httpError(422, "Choose Personal Leave or Cultural holiday.");
     }
     if (identitySnapshot.exists) return { duplicate: true };
 
@@ -256,6 +167,13 @@ const createRequestIfAbsent = async (candidate, createdBy, attachment = {}) => {
       ),
     );
     if (duplicate) return { duplicate: true };
+
+    // The same employee cannot have two requests for the same days (QA I-3).
+    const overlapping = findOverlappingLeave(
+      existingSnapshot.docs.map((document) => ({ id: document.id, ...document.data() })),
+      candidate,
+    );
+    if (overlapping) throw httpError(409, overlapMessage(overlapping));
 
     const historicalRequests = counterSnapshot.exists
       ? []
@@ -289,6 +207,7 @@ const createRequestIfAbsent = async (candidate, createdBy, attachment = {}) => {
       idempotencyKey: identityKey,
       createdBy,
       createdAt,
+      ...(candidate.verification ? { verification: candidate.verification } : {}),
       attachment: attachment.attachment || null,
       attachmentMime: attachment.attachmentMime || null,
       ...(attachmentBuffer
@@ -375,15 +294,73 @@ export const createLeaveRequest = async ({
   });
 };
 
+// A request sent from the employee's own leave page. The same checks as any other request; always Pending.
+export const submitPortalLeave = async ({ employeeId, type, startDate, endDate, reason, verification }) => {
+  const { employees: employeeRecords, policies } = await loadLeaveRequestCreationData();
+  return createValidatedLeaveRequest({
+    input: { employeeId, type, startDate, endDate, reason },
+    employees: employeeRecords,
+    policies,
+    sourceType: "employee_portal",
+    sourceName: "Employee leave page",
+    createRequestIfAbsent: (candidate) => createRequestIfAbsent({ ...candidate, verification }, employeeId),
+  });
+};
+
+// A check of the file that saves nothing: the same rules as the import, against what is already
+// on file and against the earlier rows of the same file (QA I-4).
+const previewLeaveCandidate = () => {
+  const accepted = [];
+  const onFile = new Map();
+  return async (candidate) => {
+    if (!onFile.has(candidate.employeeId)) {
+      const snapshot = await leaves.where("employeeId", "==", candidate.employeeId).get();
+      onFile.set(candidate.employeeId, snapshot.docs.map((document) => ({ id: document.id, ...document.data() })));
+    }
+    const { identityKey } = leaveRequestIdentity(candidate);
+    const existing = [...onFile.get(candidate.employeeId), ...accepted];
+    if (existing.some((request) => request.idempotencyKey === identityKey || isDuplicateLeaveRequest(request, candidate))) {
+      return { duplicate: true };
+    }
+    const overlapping = findOverlappingLeave(existing, candidate);
+    if (overlapping) throw httpError(409, overlapMessage(overlapping));
+    accepted.push({
+      employeeId: candidate.employeeId,
+      leavePolicyId: candidate.policyId,
+      type: candidate.type,
+      startDate: candidate.startDate,
+      endDate: candidate.endDate,
+      status: "Pending",
+      externalRequestId: candidate.externalRequestId || null,
+      sourceType: candidate.sourceType,
+      leaveNumber: "earlier in this file",
+    });
+    return { duplicate: false, request: candidate };
+  };
+};
+
 export const importLeaveRequests = async ({
   content,
   sourceType,
   sourceName,
   dateFormat,
   createdBy,
+  dryRun = false,
 }) => {
   const { employees: employeeRecords, policies } =
     await loadLeaveRequestCreationData();
+  if (dryRun) {
+    return processLeaveCsv({
+      content,
+      employees: employeeRecords,
+      policies,
+      sourceType,
+      sourceName,
+      dateFormat,
+      dryRun: true,
+      createRequestIfAbsent: previewLeaveCandidate(),
+    });
+  }
   return processLeaveCsv({
     content,
     employees: employeeRecords,
@@ -391,8 +368,11 @@ export const importLeaveRequests = async ({
     sourceType,
     sourceName,
     dateFormat,
-    createRequestIfAbsent: (candidate) =>
-      createRequestIfAbsent(candidate, createdBy),
+    createRequestIfAbsent: async (candidate) => {
+      const result = await createRequestIfAbsent(candidate, createdBy);
+      if (candidate.status === "Approved") await flagLeave(candidate, createdBy?.name || "HR");
+      return result;
+    },
   });
 };
 
@@ -400,6 +380,17 @@ export const getLeaveRequestById = async (id) => {
   const snapshot = await leaves.doc(id).get();
   if (!snapshot.exists) return null;
   return serialize(snapshot, await employeeById(snapshot.data().employeeId));
+};
+
+// Payroll saved for a month that approved leave falls in has to be reviewed again.
+const flagLeave = async ({ employeeId, startDate, endDate }, by) => {
+  const months = [];
+  for (let month = String(startDate).slice(0, 7); month <= String(endDate).slice(0, 7);) {
+    months.push(month);
+    const [year, number] = month.split("-").map(Number);
+    month = number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, "0")}`;
+  }
+  await flagPayrollReview({ collection: (name) => firestore.collection(name), runTransaction: (work) => firestore.runTransaction(work) }, { employeeId, months, kind: "leave", by });
 };
 
 export const updateLeaveStatus = async (
@@ -421,7 +412,7 @@ export const updateLeaveStatus = async (
     );
     if (!employeeSnapshot.exists) return null;
     const employee = { id: employeeSnapshot.id, ...employeeSnapshot.data() };
-    if (!canReviewRequest(currentRequest, employee, reviewer)) return null;
+    if (!canReviewRequest(currentRequest, employee, reviewer, await approverFor(employee))) return null;
     if (currentRequest.status !== "Pending") {
       throw httpError(
         409,
@@ -431,28 +422,9 @@ export const updateLeaveStatus = async (
 
     let allocation = null;
     if (status === "Approved") {
-      const [policySnapshot, leaveSnapshot] = await Promise.all([
-        transaction.get(leavePolicies),
-        transaction.get(
-          leaves.where("employeeId", "==", currentRequest.employeeId),
-        ),
-      ]);
-      const policies = mergeLeavePolicies(
-        policySnapshot.docs.map((document) => ({
-          ...document.data(),
-          id: document.id,
-        })),
-      );
-      const leaveRequests = leaveSnapshot.docs.map((document) => ({
-        ...document.data(),
-        id: document.id,
-      }));
-      allocation = calculateLeaveRequestAllocation({
-        request: currentRequest,
-        employee,
-        policies,
-        leaveRequests,
-      });
+      checkAdvanceApproval(currentRequest);
+      const leaveSnapshot = await transaction.get(leaves.where("employeeId", "==", currentRequest.employeeId));
+      allocation = allocationOf(currentRequest, employee, leaveSnapshot);
 
       if (expectedAllocation) {
         const expectedPaidDays = Number(expectedAllocation.paidDays);
@@ -466,7 +438,7 @@ export const updateLeaveStatus = async (
         ) {
           throw httpError(
             409,
-            "The available leave balance changed. Review the updated allocation before approving.",
+            "The paid and unpaid days changed. Review the updated allocation before approving.",
           );
         }
       }
@@ -481,14 +453,20 @@ export const updateLeaveStatus = async (
             paidDays: allocation.paidDays,
             unpaidDays: allocation.unpaidDays,
             paidLeaveYear: allocation.leaveYear,
-            paidLeaveTypeId: allocation.leaveTypeId,
-            paidLeaveBalanceBefore: allocation.availablePaidDays,
+            leaveTermsId: allocation.terms?.id || "",
+            leaveAllocation: allocation.dates,
           }
         : {}),
     });
     return { request: currentRequest, allocation };
   });
   if (!decision) return null;
+  if (status === "Approved") await flagLeave(decision.request, reviewer.name);
+  await firestore.collection("leaveAuditLog").doc().set({
+    action: status === "Approved" ? "request_approved" : "request_rejected",
+    employeeId: decision.request.employeeId, requestId: id, actor: reviewer.name || reviewer.id,
+    at: new Date().toISOString(), reason: "",
+  });
 
   const allocationMessage = decision.allocation
     ? ` (${decision.allocation.paidDays} paid, ${decision.allocation.unpaidDays} unpaid day(s))`
@@ -510,7 +488,7 @@ export const getLeaveAttachment = async (id, user) => {
   if (!snapshot.exists) return null;
   const request = snapshot.data();
   const employee = await employeeById(request.employeeId);
-  if (!canAccessRequest(request, employee, user)) return null;
+  if (!canAccessRequest(request, employee, user, await approverFor(employee))) return null;
 
   let buffer = null;
   if (request.attachmentChunks) {

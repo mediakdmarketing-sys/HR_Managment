@@ -1,3 +1,4 @@
+import { formatDate } from "../utils/userTime.js";
 const COUNTRY_CODE = "94";
 
 // WhatsApp needs the number in international form without "+" (e.g. 94771234567).
@@ -11,12 +12,12 @@ export const whatsappNumber = (phone) => {
   return digits;
 };
 
-export const payslipMessage = (payslip, companyName, link) =>
+export const payslipMessage = (payslip, companyName, link, expiresAt) =>
   `Hello ${payslip.name},
 
 Your payslip for ${payslip.payPeriod} (Payslip no: ${payslip.payslipNumber}) is ready. Download it here:
 ${link}
-
+${expiresAt ? `The link works until ${formatDate(expiresAt, { day: "numeric", month: "long", year: "numeric" }, "en-GB")}.\n` : ""}
 Thank you,
 ${companyName} HR`;
 

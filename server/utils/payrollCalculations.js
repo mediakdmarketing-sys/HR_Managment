@@ -1,3 +1,6 @@
+import { REQUIRED_SECONDS } from "./attendanceCalculation.js";
+import { fromCents, shareOfCents, toCents } from "./money.js";
+
 export const LEGACY_DEFAULT_RATES = {
   fullDayRate: 1000,
   halfDayRate: 500,
@@ -5,6 +8,22 @@ export const LEGACY_DEFAULT_RATES = {
 };
 
 const rounded = (value) => Math.round(value * 100) / 100;
+
+/**
+ * Company policy: pay is the verified payable time at the hourly rate, which is the full-day rate
+ * over the 9 required hours. Exact cents and seconds, rounded half up once. The increment is the
+ * fixed monthly addition HR entered. Shortfall is never added, and never deducted a second time.
+ */
+export const calculateHoursPay = ({ payableSeconds, fullDayRate, bonus = 0 }) => {
+  const rate = toCents(fullDayRate);
+  const earned = shareOfCents(rate, payableSeconds, REQUIRED_SECONDS);
+  return {
+    hourlyRate: Number(fromCents(shareOfCents(rate, 1, REQUIRED_SECONDS / 3600))),
+    hoursAmount: Number(fromCents(earned)),
+    // The rate already includes any increment; only a bonus is a separate fixed payment.
+    total: Number(fromCents(earned + toCents(bonus))),
+  };
+};
 
 export const calculateLegacyPayrollTotal = (entry) =>
   rounded(

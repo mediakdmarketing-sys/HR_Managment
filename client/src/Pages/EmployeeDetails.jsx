@@ -1,23 +1,20 @@
-import { useEffect, useState } from "react";
+import PageHeader from "../components/ui/PageHeader";
+import { EmployeePhotoEditor } from "../components/EmployeePhotoField";
+import { useCallback, useEffect, useState } from "react";
 import {
-  ArrowLeft,
   Landmark,
   LockKeyhole,
   FileText,
-  Upload,
   Trash2,
   Download,
   ShieldCheck,
   Plus,
   X,
   Folder,
-  Calendar,
-  Tag,
   Clock,
-  Eye,
 } from "lucide-react";
-import { toast } from "react-toastify";
-import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "../utils/toast";
+import { useParams } from "react-router-dom";
 import UserLayout from "../layouts/UserLayout";
 import {
   getAccountNumber,
@@ -26,11 +23,20 @@ import {
   uploadEmployeeDocument,
   deleteEmployeeDocument,
 } from "../api/userApi";
+import EmploymentEndPanel from "../components/EmploymentEndPanel";
 import PasswordConfirmDialog from "../components/PasswordConfirmDialog";
+import BackButton from "../components/ui/BackButton";
+import PagedList from "../components/ui/PagedList";
+import { useDiscardGuard } from "../components/ui/useDiscardGuard";
 import { getUser } from "../utils/auth";
 import { isEmployeeBankDetailsComplete } from "../utils/bank";
 import WorkReportSection from "../components/WorkReportSection";
+import LeaveLinkSection from "../components/LeaveLinkSection";
 import IdentityDocSection from "../components/IdentityDocSection";
+import { Loading } from "../components/ui/Loader";
+import { confirmAction } from "../utils/confirm";
+import { formatDate } from "../utils/userTime.js";
+import LoadError from "../components/ui/LoadError";
 
 const DOCUMENT_CATEGORIES = [
   "CV / Resume",
@@ -112,16 +118,17 @@ const AccountNumber = ({ employeeId, masked }) => {
 
 export default function EmployeeDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [employee, setEmployee] = useState(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [documentsError, setDocumentsError] = useState("");
   const viewer = getUser();
   // The server only sends bank details to HR and to the employee themselves.
   const canSeeBank = viewer?.role === "HR" || (viewer?._id ?? viewer?.id) === id;
 
   // Personnel File State
   const [documents, setDocuments] = useState([]);
-  const [docLoading, setDocLoading] = useState(false);
+  const [docLoading, setDocLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState("All");
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [uploadCategory, setUploadCategory] = useState(DOCUMENT_CATEGORIES[0]);
@@ -129,24 +136,17 @@ export default function EmployeeDetails() {
   const [uploadNotes, setUploadNotes] = useState("");
   const [uploadFile, setUploadFile] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const uploadGuard = useDiscardGuard(isUploadOpen);
+  const discardUpload = () => { setIsUploadOpen(false); setUploadTitle(""); setUploadNotes(""); setUploadFile(null); };
 
-  const loadDocuments = async () => {
-    try {
-      setDocLoading(true);
-      const res = await getEmployeeDocuments(id);
-      setDocuments(res.data?.data || []);
-    } catch (err) {
-      console.error("Failed to load documents:", err);
-    } finally {
-      setDocLoading(false);
-    }
-  };
+  const loadDocuments = useCallback(() => getEmployeeDocuments(id)
+    .then((response) => { setDocuments(response.data?.data || []); setDocumentsError(""); })
+    .catch((loadError) => setDocumentsError(loadError.response?.data?.message || "The documents could not be loaded."))
+    .finally(() => setDocLoading(false)), [id]);
 
   useEffect(() => {
-    if (viewer?.role === "HR") {
-      loadDocuments();
-    }
-  }, [id, viewer?.role]);
+    if (viewer?.role === "HR") loadDocuments();
+  }, [viewer?.role, loadDocuments]);
 
   const handleFileUpload = async (e) => {
     e.preventDefault();
@@ -198,7 +198,7 @@ export default function EmployeeDetails() {
   };
 
   const handleDeleteDocument = async (docId) => {
-    if (!window.confirm("Are you sure you want to delete this document from the personnel file?")) return;
+    if (!(await confirmAction("The document is removed from the personnel file.", { title: "Delete this document?", confirmLabel: "Delete", tone: "danger" }))) return;
     try {
       await deleteEmployeeDocument(id, docId);
       toast.success("Document removed.", { theme: "dark" });
@@ -218,33 +218,36 @@ export default function EmployeeDetails() {
       .catch((requestError) =>
         setError(requestError.response?.data?.message || "Unable to load employee."),
       );
-  }, [id]);
+  }, [id, attempt]);
 
   return (
     <UserLayout>
-      <div className="mx-auto max-w-4xl space-y-6">
-        <button
-          type="button"
-          onClick={() => navigate("/employees")}
-          className="flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-teal-700"
-        >
-          <ArrowLeft size={18} /> Back to employees
-        </button>
+      <div className="space-y-6">
+        <BackButton to="/employees" label="employees" />
+        <PageHeader title="Employee details" description="Profile, documents, leave link and work reports for one employee." />
+        <div className="space-y-6">
+        {viewer?.role === "HR" && employee?.status === "Archived" && <EmploymentEndPanel employeeId={employee.id} onSaved={() => setAttempt((count) => count + 1)} />}
         <section className="rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-200/70">
-          <h1 className="text-3xl font-bold text-slate-800">Employee details</h1>
-          {error && <p className="mt-6 text-red-600">{error}</p>}
-          {!employee && !error && <p className="mt-6 text-slate-500">Loading...</p>}
+          {error && <LoadError message={error} onRetry={() => { setError(""); setAttempt((count) => count + 1); }} />}
+          {!employee && !error && <Loading variant="rows" label="Loading employee details..." />}
           {employee && (
-            <div className="mt-8 grid gap-5 sm:grid-cols-2">
+            <div>
+              <p className="mb-3 text-xl font-bold text-slate-800">{employee.name}</p>
+              <EmployeePhotoEditor employeeId={employee.id} name={employee.name} />
+            </div>
+          )}
+          {employee && (
+            <div className="@container mt-8">
+              <div className="grid gap-5 sm:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-4">
               {fields.map(([key, label]) => (
-                <div key={key} className="rounded-xl bg-slate-50 p-4">
+                <div key={key} className="min-w-0 rounded-xl bg-slate-50 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-                  <p className="mt-2 font-medium text-slate-800">{formatValue(key, employee[key])}</p>
+                  <p className="mt-2 font-medium text-slate-800 [overflow-wrap:anywhere]">{formatValue(key, employee[key])}</p>
                 </div>
               ))}
               {canSeeBank && (
                 <>
-                  <div className="flex items-center gap-2 border-t border-slate-200 pt-5 sm:col-span-2">
+                  <div className="flex items-center gap-2 border-t border-slate-200 pt-5 col-span-full">
                     <Landmark className="text-teal-600" size={18} />
                     <h2 className="text-lg font-bold text-slate-800">Bank details</h2>
                   </div>
@@ -279,12 +282,13 @@ export default function EmployeeDetails() {
                     </p>
                   </div>
                   {!isEmployeeBankDetailsComplete(employee) && (
-                    <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 sm:col-span-2">
+                    <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 col-span-full">
                       Bank details are incomplete. HR should review and complete the required fields.
                     </p>
                   )}
                 </>
               )}
+              </div>
             </div>
           )}
         </section>
@@ -325,7 +329,7 @@ export default function EmployeeDetails() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                All Documents ({documents.length})
+                All Documents ({docLoading || documentsError ? "—" : documents.length})
               </button>
               {DOCUMENT_CATEGORIES.map((cat) => {
                 const count = documents.filter((d) => d.category === cat).length;
@@ -348,7 +352,9 @@ export default function EmployeeDetails() {
 
             {/* Document List */}
             {docLoading ? (
-              <p className="py-8 text-center text-sm text-slate-400">Loading personnel documents...</p>
+              <Loading variant="rows" rows={2} label="Loading personnel documents..." />
+            ) : documentsError ? (
+              <LoadError message={documentsError} onRetry={() => { setDocLoading(true); setDocumentsError(""); loadDocuments(); }} />
             ) : filteredDocs.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center">
                 <Folder className="mx-auto h-10 w-10 text-slate-300" />
@@ -356,8 +362,9 @@ export default function EmployeeDetails() {
                 <p className="text-xs text-slate-400 mt-0.5">Click "Upload Document" to add verified employee records.</p>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {filteredDocs.map((doc) => (
+              <PagedList items={filteredDocs} noun="documents" resetKey={activeCategory}>{(shown) => (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {shown.map((doc) => (
                   <div
                     key={doc.id}
                     className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/50 p-4 hover:border-teal-300 hover:bg-white transition"
@@ -390,7 +397,7 @@ export default function EmployeeDetails() {
                     <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
                         <Clock size={12} />
-                        <span>{doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString() : "Recent"}</span>
+                        <span>{doc.uploadedAt ? formatDate(doc.uploadedAt) : "Recent"}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         {(doc.fileData || doc.downloadUrl) && (
@@ -418,6 +425,7 @@ export default function EmployeeDetails() {
                   </div>
                 ))}
               </div>
+              )}</PagedList>
             )}
           </section>
         )}
@@ -435,6 +443,8 @@ export default function EmployeeDetails() {
         {/* ==========================================
             Monthly Work Reports Section
             ========================================== */}
+        {viewer?.role === "HR" && employee && <LeaveLinkSection employeeId={id} />}
+
         {viewer?.role === "HR" && employee && (
           <WorkReportSection
             employeeId={id}
@@ -445,19 +455,20 @@ export default function EmployeeDetails() {
         {/* Upload Modal */}
         {isUploadOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200">
+            <div role="dialog" aria-modal="true" aria-label="Upload Personnel Document" className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
                 <h3 className="text-lg font-bold text-slate-800">Upload Personnel Document</h3>
                 <button
                   type="button"
-                  onClick={() => setIsUploadOpen(false)}
+                  aria-label="Close upload"
+                  onClick={async () => { if (await uploadGuard.mayDiscard()) discardUpload(); }}
                   className="rounded-lg p-1 text-slate-400 hover:text-slate-600"
                 >
                   <X size={20} />
                 </button>
               </div>
 
-              <form onSubmit={handleFileUpload} className="space-y-4">
+              <form onSubmit={handleFileUpload} {...uploadGuard.panelProps} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
                     Document Category *
@@ -489,7 +500,7 @@ export default function EmployeeDetails() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    File Attachment (PDF, DOC, DOCX, Image)
+                    File Attachment (PDF, DOC, DOCX, TXT, PNG or JPG, up to 5 MB)
                   </label>
                   <input
                     type="file"
@@ -514,7 +525,8 @@ export default function EmployeeDetails() {
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setIsUploadOpen(false)}
+                    data-dismiss
+                    onClick={discardUpload}
                     className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
                   >
                     Cancel
@@ -531,6 +543,7 @@ export default function EmployeeDetails() {
             </div>
           </div>
         )}
+        </div>
       </div>
     </UserLayout>
   );

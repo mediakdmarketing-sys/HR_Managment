@@ -4,6 +4,7 @@
  */
 import { storageBucket } from "../config/firebase.js";
 import { v4 as uuidv4 } from "uuid";
+import { downloadHeadersFor } from "./fileValidation.js";
 
 /**
  * Upload a Buffer to Cloud Storage.
@@ -23,6 +24,15 @@ export const uploadToStorage = async (buffer, storagePath, contentType = "applic
 };
 
 /**
+ * Read a stored file into memory (used for files that are streamed through the API after an
+ * access check, so no download link is ever created). Callers only use it for size-limited files.
+ */
+export const downloadFromStorage = async (storagePath) => {
+  const [bytes] = await storageBucket.file(storagePath).download();
+  return bytes;
+};
+
+/**
  * Generate a signed download URL valid for `expiresMinutes` (default 30).
  */
 export const generateSignedUrl = async (storagePath, expiresMinutes = 30) => {
@@ -31,6 +41,7 @@ export const generateSignedUrl = async (storagePath, expiresMinutes = 30) => {
   const [url] = await file.getSignedUrl({
     action: "read",
     expires,
+    ...downloadHeadersFor(storagePath),
   });
   return url;
 };

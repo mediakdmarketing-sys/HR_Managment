@@ -405,24 +405,6 @@ try {
     ...MARKERS,
   }));
 
-  // SMS templates
-  const smsTemplates = [
-    [
-      "Interview reminder",
-      "Hello {{name}}, this is a test-only reminder for your scheduled interview.",
-    ],
-    [
-      "Application update",
-      "Hello {{name}}, this is a test-only update on your application.",
-    ],
-  ].map(([name, body], index) => ({
-    id: `${BATCH_ID}-sms-template-${String(index + 1).padStart(2, "0")}`,
-    name: `[TEST DATA] ${name}`,
-    channel: "SMS",
-    body,
-    ...MARKERS,
-  }));
-
   // Recruitment settings
   const settings = [
     {
@@ -498,7 +480,6 @@ try {
     ["recruitmentEmailReplies", emailReplies],
     ["recruitmentBulkSends", [bulkSend]],
     ["recruitmentBulkSendRecipients", bulkRecipients],
-    ["recruitmentSmsTemplates", smsTemplates],
     ["recruitmentSettings", settings],
     ["recruitmentUniqueKeys", uniqueKeys],
   ];

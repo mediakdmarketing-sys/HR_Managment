@@ -108,6 +108,11 @@ before(async () => {
     defaultExport: passThroughAuth,
     namedExports: { verifyToken: passThroughAuth },
   });
+  // Sending writes an audit entry through the real database client. With no network that client
+  // waits on retries and keeps this test process alive; the audit is not what is tested here.
+  mock.module(new URL("../services/auditService.js", import.meta.url).href, {
+    namedExports: { auditSafe: (value) => JSON.parse(JSON.stringify(value)), writeAuditEntry: async () => true, logAudit: async () => true },
+  });
   mock.module(new URL("../services/recruitmentFirebaseService.js", import.meta.url).href, {
     namedExports: { recruitmentFirestore },
   });
@@ -175,10 +180,11 @@ test("a reply is delivered through the saved SMTP account with the decrypted pas
   assert.equal(message.text, "Thank you, we will be in touch.");
   assert.match(message.from, /<recruiting@example\.test>$/);
 
-  const [send] = Object.values(database.dump("recruitmentBulkSends"));
-  assert.equal(send.status, "Delivered");
-  const [recipient] = Object.values(database.dump("recruitmentBulkSendRecipients"));
-  assert.equal(recipient.status, "Delivered");
+  // Individual emails are recorded in Sent Mail (not as bulk-send logs).
+  const [sent] = Object.values(database.dump("recruitmentSentEmails"));
+  assert.equal(sent.status, "Sent");
+  assert.equal(sent.toEmail, "candidate@example.test");
+  assert.equal(Object.keys(database.dump("recruitmentBulkSends")).length, 0);
 });
 
 test("STARTTLS port uses mandatory STARTTLS, never plaintext", async () => {
@@ -223,19 +229,19 @@ test("environment SMTP settings still work when no SMTP server has been saved", 
   assert.equal(transport.created[0].auth.pass === ENV_PASSWORD, true);
 });
 
-test("a provider failure returns a generic error and never leaks the password", async () => {
+test("a provider failure returns a safe reason and never leaks the password", async () => {
   await useSavedConfig(savedConfig());
   const b64 = Buffer.from(`\u0000${USER}\u0000${SMTP_PASSWORD}`).toString("base64");
   transport.failWith = Object.assign(new Error(`535 Authentication failed for ${SMTP_PASSWORD} (${b64})`), { code: "EAUTH" });
   const { result: response, output } = await captureConsole(() => reply());
   assert.equal(response.status, 502);
-  assert.equal(response.json.message, "Email provider delivery failed");
+  assert.equal(response.json.message, "The mail server refused the login. Check the SMTP user and app password in Email Settings (SMTP 535)");
   assertNoSecrets(response.text, "failure response");
   assertNoSecrets(output, "server log");
   assert.equal(output.includes(b64), false, "encoded credential logged");
   assert.match(output, /Recruitment email delivery failed/);
-  const [send] = Object.values(database.dump("recruitmentBulkSends"));
-  assert.equal(send.status, "Failed");
+  const [sent] = Object.values(database.dump("recruitmentSentEmails"));
+  assert.equal(sent.status, "Failed");
 });
 
 test("dry-run replies never create an SMTP transport", async () => {

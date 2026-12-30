@@ -68,3 +68,22 @@ export const resizePhoto = (file, size = 256) =>
     };
     image.src = url;
   });
+
+// ---- choosing a photo ----
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+export const MAX_PHOTO_FILE_MB = 5;
+
+/** Why a chosen file cannot be used as a photo, or "". The content is checked when it is read. */
+export const photoFileProblem = (file) => {
+  if (!file) return "Choose an image file.";
+  if (!PHOTO_ACCEPT.split(",").includes(file.type)) return "Unsupported format. Choose a JPG, PNG or WebP image.";
+  if (!file.size) return "This file is empty.";
+  if (file.size > MAX_PHOTO_FILE_MB * 1024 * 1024) return `The image is too large. Choose one up to ${MAX_PHOTO_FILE_MB} MB.`;
+  return "";
+};
+
+/** A message for a failed save: the server's reason, or that the network failed. */
+export const photoErrorMessage = (error) =>
+  error?.response?.data?.message
+  || (error?.request ? "Network problem: the photo was not saved. Please try again." : error?.message)
+  || "The photo was not saved. Please try again.";

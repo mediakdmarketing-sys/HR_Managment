@@ -5,8 +5,11 @@ import {
   formatAmount,
   formatLetterDate,
   lines,
+  outline,
   pronouns,
+  salarySentence,
 } from "./letterDefaults";
+import { REFEREE_FIELDS, boldPieces, contractLines, contractParts } from "./contractStandard";
 
 // Layout mirrors the company's offer letter: A4, letterhead repeated on every page,
 // numbered section headings and a signature/date line at the foot of each page.
@@ -50,7 +53,7 @@ const buildStyles = (level, appearance = {}) => {
       borderBottomColor: brand,
     },
     logo: { width: Math.round(d.logo * 1.28), height: d.logo, objectFit: "contain", marginRight: 14 },
-    companyName: { fontFamily: "Helvetica-Bold", fontSize: preset === "modern" ? 19 : 17, color: brand, lineHeight: 1.2 },
+    companyName: { fontFamily: "Helvetica-Bold", fontSize: preset === "modern" ? 19 : 17, color: COLORS.ink, lineHeight: 1.2 },
     companyLine: { fontFamily: "Helvetica-Bold", fontSize: 10.5, color: brand, lineHeight: 1.3 },
     bold: { fontFamily: "Helvetica-Bold" },
     block: { marginBottom: d.block },
@@ -121,6 +124,15 @@ const PageCounter = ({ onPageCount }) => {
   );
 };
 
+// As on the company's own letters: the last part of the address shares a line with the phone and email.
+const addressLines = (company) => {
+  const contact = [company.phone && `Phone:${company.phone}`, company.email && `Email:${company.email}`].filter(Boolean).join(" | ");
+  const address = String(company.address || "");
+  const cut = address.lastIndexOf(",");
+  if (cut < 0 || !company.phone) return [address, contact].filter(Boolean);
+  return [address.slice(0, cut + 1), `${address.slice(cut + 1).trim()}/${contact}`];
+};
+
 const Letterhead = ({ company, logo }) => {
   const styles = useStyles();
   return (
@@ -128,12 +140,7 @@ const Letterhead = ({ company, logo }) => {
       {logo && <Image src={imageSource(logo)} style={styles.logo} />}
       <View style={{ flex: 1 }}>
         <Text style={styles.companyName}>{company.name}</Text>
-        {company.address ? <Text style={styles.companyLine}>{company.address}</Text> : null}
-        <Text style={styles.companyLine}>
-          {[company.phone && `Phone: ${company.phone}`, company.email && `Email: ${company.email}`]
-            .filter(Boolean)
-            .join(" | ")}
-        </Text>
+        {addressLines(company).map((line) => <Text key={line} style={styles.companyLine}>{line}</Text>)}
       </View>
     </View>
   );
@@ -188,6 +195,29 @@ const Bullets = ({ text }) => {
   );
 };
 
+// A numbered list whose entries may have their own bullet points.
+const NumberedOutline = ({ text }) => {
+  const styles = useStyles();
+  return (
+    <View style={styles.list}>
+      {outline(text).map((entry, index) => (
+        <View key={index}>
+          <View style={styles.bulletRow} wrap={false}>
+            <Text style={styles.bullet}>{index + 1}.</Text>
+            <Text style={styles.bulletText}>{entry.text}</Text>
+          </View>
+          {entry.items.map((item, position) => (
+            <View key={position} style={[styles.bulletRow, { paddingLeft: 28 }]} wrap={false}>
+              <Text style={styles.bullet}>•</Text>
+              <Text style={styles.bulletText}>{item}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+};
+
 const Fields = ({ rows, labelWidth = 92 }) => {
   const styles = useStyles();
   return (
@@ -219,17 +249,20 @@ const Recipient = ({ letter }) => {
   );
 };
 
-const SignOff = ({ letter, company, signature }) => {
+const SignOff = ({ letter, company, signature, stamp }) => {
   const styles = useStyles();
   return (
     <View wrap={false} style={{ marginTop: 4 }}>
       <Text style={styles.bold}>Sincerely,</Text>
       <Text style={styles.bold}>For {company.legalName || company.name}</Text>
-      {signature ? (
-        <Image src={imageSource(signature)} style={styles.signature} />
-      ) : (
-        <View style={styles.signatureSpace} />
-      )}
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 24 }}>
+        {signature ? (
+          <Image src={imageSource(signature)} style={styles.signature} />
+        ) : (
+          <View style={styles.signatureSpace} />
+        )}
+        {stamp && <Image src={imageSource(stamp)} style={{ height: 52, width: 96, objectFit: "contain" }} />}
+      </View>
       <View style={styles.signatureLine} />
       <Text style={{ color: COLORS.muted }}>Authorized Person</Text>
       {letter.signatoryName ? <Text style={styles.bold}>{letter.signatoryName}</Text> : null}
@@ -238,11 +271,10 @@ const SignOff = ({ letter, company, signature }) => {
   );
 };
 
-const OfferLetterBody = ({ letter, company, logo, signature, onPageCount }) => {
+const OfferLetterBody = ({ letter, company, logo, signature, stamp, onPageCount }) => {
   const styles = useStyles();
   const name = `${letter.title} ${letter.fullName}`.trim();
   const companyName = company.legalName || company.name;
-  const salary = [letter.currency, formatAmount(letter.salaryAmount)].filter(Boolean).join(" ");
   return (
     <Page size="A4" style={styles.page}>
       <Letterhead company={company} logo={logo} />
@@ -280,8 +312,7 @@ const OfferLetterBody = ({ letter, company, logo, signature, onPageCount }) => {
       <Heading>2. Compensation</Heading>
       <Text style={styles.paragraph}>
         <Text style={styles.bold}>Monthly Salary: </Text>
-        The Employee shall be entitled to a monthly salary of {salary || "[amount]"}
-        {letter.salaryWords ? ` (${letter.salaryWords})` : ""}, {letter.salaryNote}
+        {salarySentence(letter)}
       </Text>
       {letter.confidentiality ? (
         <Text style={styles.paragraph}>
@@ -337,30 +368,48 @@ const OfferLetterBody = ({ letter, company, logo, signature, onPageCount }) => {
       <Bullets text={letter.workRequirements} />
       <Paragraphs text={letter.workRequirementsNote} />
 
-      <Heading>10. Acceptance of Offer</Heading>
-      <Text style={styles.paragraph}>
-        Please confirm your acceptance of this offer by signing and returning a copy of this letter as soon as
-        possible.
-      </Text>
-      <Text style={styles.paragraph}>
-        We look forward to welcoming you to our team and are confident that your skills and enthusiasm will
-        contribute significantly to the continued growth and success of {companyName}.
-      </Text>
+      {lines(letter.documentsRequired).length > 0 && (
+        <>
+          <Heading>9.1 Documents Required for Submission</Heading>
+          <Paragraphs text={letter.documentsIntro} />
+          <NumberedOutline text={letter.documentsRequired} />
+          {lines(letter.documentInstructions).length > 0 && (
+            // Kept together, so the title is never separated from its instructions.
+            <View wrap={false}>
+              <Text style={[styles.bold, { marginBottom: 2 }]}>Important Instructions:</Text>
+              <Bullets text={letter.documentInstructions} />
+            </View>
+          )}
+        </>
+      )}
 
-      <SignOff letter={letter} company={company} signature={signature} />
+      {/* The closing section and the signature stay together on one page. */}
+      <View wrap={false}>
+        <Heading>10. Acceptance of Offer</Heading>
+        <Text style={styles.paragraph}>
+          Please confirm your acceptance of this offer by signing and returning a copy of this letter as soon as
+          possible.
+        </Text>
+        <Text style={styles.paragraph}>
+          We look forward to welcoming you to our team and are confident that your skills and enthusiasm will
+          contribute significantly to the continued growth and success of {companyName}.
+        </Text>
 
+        <SignOff letter={letter} company={company} signature={signature} stamp={stamp} />
+      </View>
+
+      {/* Signed on the signature and date line at the foot of the page. */}
       <View wrap={false} style={styles.acknowledgment}>
         <Text style={styles.heading}>Acknowledgment by Employee</Text>
         <Text style={styles.paragraph}>
-          I, {letter.fullName}, accept the above offer of employment and agree to the terms and conditions as
-          outlined.
+          I, {letter.fullName}, accept the above offer of employment and agree to the terms and conditions as outlined.
         </Text>
       </View>
     </Page>
   );
 };
 
-const ServiceLetterBody = ({ letter, company, logo, signature, onPageCount }) => {
+const ServiceLetterBody = ({ letter, company, logo, signature, stamp, onPageCount }) => {
   const styles = useStyles();
   const name = `${letter.title} ${letter.fullName}`.trim();
   const words = pronouns(letter.title);
@@ -419,8 +468,187 @@ const ServiceLetterBody = ({ letter, company, logo, signature, onPageCount }) =>
         {letter.currentlyEmployed ? "continued success" : "every success in all future endeavours"}.
       </Text>
 
-      <SignOff letter={letter} company={company} signature={signature} />
+      <SignOff letter={letter} company={company} signature={signature} stamp={stamp} />
     </Page>
+  );
+};
+
+// The contract form: the saved details, in sections that appear only when HR filled them in.
+const ContractBody = ({ letter, company, logo, signature, stamp, onPageCount }) => {
+  const styles = useStyles();
+  const name = `${letter.title} ${letter.fullName}`.trim();
+  const amount = letter.salaryAmount ? [letter.currency, formatAmount(letter.salaryAmount)].filter(Boolean).join(" ") : "";
+  const sections = [
+    ["Employee Details", [
+      ["Full Name", name], ["National ID No.", letter.nationalId], ["Address", lines(letter.address).join(", ")],
+      ["Email", letter.email], ["Phone", letter.phone],
+    ]],
+    ["Position & Contract Period", [
+      ["Position", letter.designation], ["Department", letter.department], ["Contract Type", letter.contractType],
+      ["Start Date", formatLetterDate(letter.startDate)], ["End Date", formatLetterDate(letter.endDate)], ["Reporting To", letter.reportingTo],
+    ]],
+    ["Compensation", [
+      ["Monthly Salary", amount && `${amount}${letter.salaryWords ? ` (${letter.salaryWords})` : ""}`], ["Payment Day", letter.paymentDay],
+    ]],
+    ["Working Hours", [["Work Schedule", letter.workDays], ["Working Hours", letter.workHours]]],
+  ].filter(([, rows]) => rows.some(([, value]) => value));
+  const terms = lines(letter.terms);
+  return (
+    <Page size="A4" style={styles.page}>
+      <Letterhead company={company} logo={logo} />
+      <SignatureFooter />
+      <PageCounter onPageCount={onPageCount} />
+      <View style={[styles.block, { flexDirection: "row", justifyContent: "space-between" }]}>
+        <Text style={styles.line}>{letter.referenceNo ? `Ref No.: ${letter.referenceNo}` : ""}</Text>
+        <Text style={styles.line}>Date: {formatLetterDate(letter.date)}</Text>
+      </View>
+      <Text style={styles.subject}>Subject: Contract Form – {letter.designation || name}</Text>
+      {sections.map(([title, rows], index) => (
+        <View key={title}>
+          <Heading>{index + 1}. {title}</Heading>
+          <Fields rows={rows} labelWidth={118} />
+        </View>
+      ))}
+      {terms.length > 0 && (
+        <>
+          <Heading>{sections.length + 1}. Terms</Heading>
+          <Paragraphs text={letter.terms} />
+        </>
+      )}
+      <SignOff letter={letter} company={company} signature={signature} stamp={stamp} />
+      <View wrap={false} style={styles.acknowledgment}>
+        <Text style={styles.heading}>Employee Signature</Text>
+        <View style={styles.signatureSpace} />
+        <View style={styles.signatureLine} />
+        <Text style={styles.bold}>{name}</Text>
+      </View>
+    </Page>
+  );
+};
+
+// The company's full agreement, laid out as its original: letterhead on every page, then the referees,
+// the employee's signature with the notary's acknowledgment, and the company's signature.
+const Rich = ({ text }) => {
+  const styles = useStyles();
+  return boldPieces(text).map((piece, index) => <Text key={index} style={piece.bold ? styles.bold : undefined}>{piece.text}</Text>);
+};
+
+const ContractLine = ({ line }) => {
+  const styles = useStyles();
+  if (line.kind === "h1") return <Heading><Text style={{ fontSize: 13 }}>{line.text}</Text></Heading>;
+  if (line.kind === "h2") return <Heading>{line.text}</Heading>;
+  if (line.kind === "h3") return <Text style={[styles.heading, { textDecoration: "underline" }]} minPresenceAhead={34}>{line.text}</Text>;
+  if (line.kind === "p") return <Text style={styles.paragraph}><Rich text={line.text} /></Text>;
+  return (
+    <View wrap={false} style={[styles.bulletRow, line.kind === "sub" ? { paddingLeft: 30 } : null]}>
+      <Text style={styles.bullet}>{line.kind === "bullet" ? "•" : line.kind === "sub" ? "o" : line.marker}</Text>
+      <Text style={styles.bulletText}><Rich text={line.text} /></Text>
+    </View>
+  );
+};
+
+const Blank = ({ label, value }) => {
+  const styles = useStyles();
+  return <Text style={{ marginTop: 10 }}>{label}: <Text style={styles.bold}>{value || "____________________________"}</Text></Text>;
+};
+
+const StandardContractBody = ({ letter, company, logo, signature, stamp, onPageCount }) => {
+  const styles = useStyles();
+  const name = `${letter.title} ${letter.fullName}`.trim();
+  const companyName = company.legalName || company.name;
+  const values = {
+    position: letter.designation,
+    company: companyName,
+    startDate: formatLetterDate(letter.startDate),
+    agreementDate: formatLetterDate(letter.agreementDate),
+    fullName: name,
+    nationalId: letter.nationalId,
+    address: lines(letter.address).join(", "),
+    duties: lines(letter.duties).map((duty) => `- ${duty}`).join("\n"),
+    probation: letter.probationPeriod && `The initial period of employment will be ${letter.probationPeriod}, during which performance, conduct, and adherence to company standards will be reviewed. Successful completion of this probationary period will confirm continued employment and eligibility for company benefits.`,
+    workHours: letter.workHours,
+    workDays: letter.workDays,
+    salary: salarySentence({ ...letter, salaryNote: "payable as per company payroll policies." }),
+    paymentDay: letter.paymentDay,
+    noticePeriod: letter.noticePeriod,
+    leavePolicy: letter.leavePolicy,
+  };
+  const added = lines(letter.terms);
+  const year = String(letter.agreementDate || letter.date || "").slice(0, 4);
+  return (
+    <Page size="A4" style={styles.page}>
+      <View fixed>
+        <Letterhead company={company} logo={logo} />
+      </View>
+      <PageCounter onPageCount={onPageCount} />
+      <Text style={[styles.subject, { fontSize: 18 }]}>Contract of Employment</Text>
+      {contractParts(letter).map((part) => (
+        <View key={part.id}>
+          {contractLines(part, values).map((line, index) => <ContractLine key={index} line={line} />)}
+          {/* What HR recorded about this appointment, printed only when filled in. */}
+          {part.id === "opening" && (
+            <Fields labelWidth={90} rows={[["Department", letter.department], ["Reporting To", letter.reportingTo], ["Contract Type", letter.contractType], ["Start Date", formatLetterDate(letter.startDate)], ["End Date", formatLetterDate(letter.endDate)]]} />
+          )}
+        </View>
+      ))}
+      {added.length > 0 && (
+        <>
+          <Heading>Additional Terms</Heading>
+          <Paragraphs text={letter.terms} />
+        </>
+      )}
+      <Heading>References</Heading>
+      <Text style={styles.paragraph}>The Employee has provided the names and contact details of two professional referees who are not related to the Employee and may be contacted for employment verification or background checks. National identity information is included based on their nationality.</Text>
+      {[1, 2].map((number) => (
+        <View key={number} wrap={false} style={styles.block}>
+          <Text style={styles.bold}>Referee {number}:</Text>
+          {REFEREE_FIELDS.map(([key, label]) => <Text key={key}>{label}: {letter[`referee${number}${key}`]}</Text>)}
+        </View>
+      ))}
+      <Text style={styles.paragraph}><Text style={styles.bold}>IN WITNESS WHEREOF,</Text> the parties have executed this Agreement as of the date set forth below. By signing below, both the Company and the Employee acknowledge that they have read, understood, and agreed to all the terms and conditions outlined in this Agreement.</Text>
+      <Text style={styles.paragraph}>The Employee’s signature shall be notarized by a licensed notary public at a recognized banking institution.</Text>
+      <View wrap={false}>
+        <Text style={styles.heading}>Signed by the Employee:</Text>
+        <Blank label="Name" value={name} />
+        <Blank label="Signature" />
+        <Blank label="Date" />
+      </View>
+      <View wrap={false}>
+        <Text style={styles.heading}>Notary Acknowledgment:</Text>
+        <Blank label="State of" />
+        <Blank label="County of" />
+        <Text style={[styles.paragraph, { marginTop: 10 }]}>On this ______ day of ____________, {year}, before me, the undersigned Notary Public, personally appeared ____________________________, known to me (or satisfactorily proven) to be the person whose name is subscribed to this instrument, and acknowledged that {pronouns(letter.title).subject} executed the same for the purposes therein contained. In witness whereof, I hereunto set my hand and official seal.</Text>
+        <Blank label="Notary Public Signature" />
+        <Blank label="My Commission Expires" />
+        <Text>(Seal)</Text>
+      </View>
+      <View wrap={false}>
+        <Text style={styles.heading}>Signed on behalf of the Company:</Text>
+        <Blank label="Name" value={letter.signatoryName} />
+        <Blank label="Title" value={letter.signatoryTitle} />
+        {(signature || stamp) && (
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 24, marginTop: 8 }}>
+            {signature && <Image src={imageSource(signature)} style={styles.signature} />}
+            {stamp && <Image src={imageSource(stamp)} style={{ height: 52, width: 96, objectFit: "contain" }} />}
+          </View>
+        )}
+        <Blank label="Signature" />
+        <Blank label="Date" />
+      </View>
+    </Page>
+  );
+};
+
+export const ContractDocument = ({ density = 0, ...props }) => {
+  const styles = buildStyles(density, props.appearance);
+  // A contract saved before the full agreement keeps the form it was saved in.
+  const Body = props.letter.format === "standard" ? StandardContractBody : ContractBody;
+  return (
+    <Document title={`${props.letter.fullName} - Contract Form`} author={props.company.legalName || props.company.name}>
+      <StylesContext.Provider value={styles}>
+        <Body {...props} />
+      </StylesContext.Provider>
+    </Document>
   );
 };
 

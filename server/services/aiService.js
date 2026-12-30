@@ -1,18 +1,14 @@
+import { timeZonePreferenceOf } from "../utils/timeZonePreference.js";
 import { firestore } from "../config/firebase.js";
+import { askChatModel, chatMaySendHrData, isChatConfigured } from "../utils/chatProvider.js";
 
-const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-// Tried in order: the first is accurate, the second is a fast fallback when the first is
-// slow or busy. Free-tier model names change over time; override them in the environment.
-const MODELS = [
-  { name: process.env.GEMINI_MODEL || "gemini-3.5-flash", timeout: 30_000 },
-  { name: process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-lite-latest", timeout: 25_000 },
-];
 const TIMEZONE = process.env.BIRTHDAY_TIMEZONE || "Asia/Colombo";
 const MAX_TRANSACTIONS = 400;
 
-export const isConfigured = () => Boolean(process.env.GEMINI_API_KEY);
+export const isConfigured = isChatConfigured;
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(new Date());
+// "Today" for the assistant is today in the asking user's own time zone.
+const today = (timeZone = TIMEZONE) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
 // One line per row, "|"-separated, so the snapshot stays compact.
 const table = (title, columns, rows) =>
@@ -23,7 +19,7 @@ const table = (title, columns, rows) =>
 // The data the assistant may use. Deliberately left out, because free-tier prompts may be
 // read by Google: account numbers, bank names, national IDs, addresses, phone numbers,
 // personal emails, passwords, leave reasons and attachments.
-const buildSnapshot = async () => {
+const buildSnapshot = async (timeZone) => {
   const [employeeSnapshot, leaveSnapshot, transactionSnapshot, payrollSnapshot] = await Promise.all([
     firestore.collection("employees").get(),
     firestore.collection("leaveRequests").get(),
@@ -92,7 +88,7 @@ const buildSnapshot = async () => {
     }));
 
   return [
-    summary(employees, leaves, transactions, payroll),
+    summary(employees, leaves, transactions, payroll, timeZone),
     table("Employees", ["id", "name", "companyEmail", "role", "designation", "department", "status", "teamLead", "joiningDate", "addedOn", "birthday"], employees),
     table("Leave requests", ["employee", "type", "from", "to", "days", "status", "reviewedBy"], leaves),
     table(
@@ -112,8 +108,8 @@ const countBy = (rows, key) =>
     .join(", ");
 
 // Totals calculated here so the model copies exact numbers instead of counting rows itself.
-const summary = (employees, leaves, transactions, payroll) => {
-  const date = today();
+const summary = (employees, leaves, transactions, payroll, timeZone) => {
+  const date = today(timeZone);
   const active = employees.filter((employee) => employee.status === "Active");
   const onLeaveToday = leaves.filter((leave) => leave.status === "Approved" && leave.from <= date && leave.to >= date);
 
@@ -167,7 +163,7 @@ The HR portal has these pages:
 `;
 
 const systemInstruction = (snapshot, user) => `You are the AI assistant inside the KD Marketing Group HR portal, talking to ${user.name || "an HR user"} (HR).
-Today is ${today()} (${TIMEZONE}). Money is in Sri Lankan rupees (LKR).
+Today is ${today(timeZonePreferenceOf(user))} (${timeZonePreferenceOf(user)}). Money is in Sri Lankan rupees (LKR).
 
 Rules:
 - Answer questions about employees, leave, expenses/income, payroll and how to use the portal.
@@ -179,58 +175,20 @@ ${SYSTEM_GUIDE}
 # Current data
 ${snapshot}`;
 
-const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+// Used when HR records may not be sent to the provider: portal help only, no data.
+const helpOnlyInstruction = (user) => `You are the AI assistant inside the KD Marketing Group HR portal, talking to an HR user.
+Today is ${today(timeZonePreferenceOf(user))} (${timeZonePreferenceOf(user)}).
 
-// messages: [{ role: "user" | "assistant", text }], oldest first, last one from the user.
-const callModel = async (model, payload) => {
-  const response = await fetch(`${GEMINI_URL}/${model.name}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(model.timeout),
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    console.error(`Gemini ${model.name} error:`, response.status, body.error?.message);
-    const message =
-      response.status === 429
-        ? "The AI assistant has reached the free Gemini usage limit. Please try again in a minute."
-        : [400, 401, 403, 404].includes(response.status)
-          ? "The AI assistant is not set up correctly (check GEMINI_API_KEY and GEMINI_MODEL)."
-          : "The AI assistant is unavailable right now. Please try again.";
-    throw httpError(response.status === 429 ? 429 : 502, message);
-  }
-
-  const candidate = body.candidates?.[0];
-  const text = candidate?.content?.parts?.map((part) => (part.thought ? "" : part.text || "")).join("").trim();
-  if (text) return text;
-  if (candidate?.finishReason === "SAFETY" || body.promptFeedback?.blockReason) return "I can't help with that request.";
-  throw httpError(502, "The AI assistant returned an empty answer. Please try again.");
-};
+Rules:
+- Help only with how to use this portal and general HR questions.
+- You have NO access to employee, leave, payroll or expense records. If asked for any figure or record, say that data access is not enabled for the assistant and name the page where HR can find it. Never invent records or numbers.
+- Keep answers short and clear.
+- Politely decline requests unrelated to HR work or this portal.
+${SYSTEM_GUIDE}`;
 
 // messages: [{ role: "user" | "assistant", text }], oldest first, last one from the user.
 export const ask = async (messages, user) => {
-  const payload = {
-    systemInstruction: { parts: [{ text: systemInstruction(await buildSnapshot(), user) }] },
-    contents: messages.map((message) => ({
-      role: message.role === "assistant" ? "model" : "user",
-      parts: [{ text: message.text }],
-    })),
-    generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
-  };
-
-  let lastError;
-  for (const model of MODELS) {
-    try {
-      return await callModel(model, payload);
-    } catch (error) {
-      if (error.name === "TimeoutError") {
-        console.error(`Gemini ${model.name} timed out after ${model.timeout / 1000}s`);
-        lastError = httpError(504, "The AI assistant took too long to answer. Please try again.");
-      } else {
-        lastError = error;
-      }
-    }
-  }
-  throw lastError;
+  // The records are only read when they are allowed to leave the server.
+  const system = chatMaySendHrData() ? systemInstruction(await buildSnapshot(timeZonePreferenceOf(user)), user) : helpOnlyInstruction(user);
+  return askChatModel({ system, messages });
 };

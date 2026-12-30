@@ -101,7 +101,11 @@ class FakeImapFlow {
     this.usable = false;
   }
   on() { return this; }
-  async connect() { this.usable = true; }
+  async connect() {
+    const failure = imapState.connectFailures?.shift();
+    if (failure) throw failure;
+    this.usable = true;
+  }
   async getMailboxLock() { return { release() {} }; }
   async search() { return imapState.messages.map((_, index) => index + 1); }
   async fetchOne(uid) { return { uid, source: imapState.messages[uid - 1] }; }
@@ -189,6 +193,7 @@ beforeEach(() => {
   database = createFakeFirestore(seed());
   storedFiles.clear();
   imapState.constructed = [];
+  imapState.connectFailures = [];
 });
 
 // ---------- tests ----------
@@ -284,8 +289,8 @@ test("an email with a very large body is stored with a truncated body", async ()
 test("polling the same messages twice does not duplicate inbox records", async () => {
   await poll("application", "candidateReply");
   const { result } = await poll("application", "candidateReply");
-  assert.equal(result.processedCount, 0);
-  assert.equal(result.skippedCount, 2);
+  assert.equal(result.processedCount, 1);
+  assert.equal(result.skippedCount, 1);
   assert.equal(values("recruitmentEmailReplies").length, 2);
   assert.equal(values("recruitmentResumes").length, 1);
   assert.equal(values("recruitmentApplications").length, 1);
@@ -338,4 +343,30 @@ test("the poll uses TLS options and never writes the mailbox password anywhere",
   // Logs carry identifiers and counts only, never message bodies.
   assert.equal(output.includes("Tuesday at 10am"), false, "email body content was logged");
   assert.equal(output.includes("Lorem ipsum"), false);
+});
+
+const syncStatus = () => values("recruitmentSettings").find((item) => item.key === "email_sync_status")?.value;
+
+test("a dropped connection is tried once more; a refused password is not", async () => {
+  const dropped = () => Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+  imapState.connectFailures = [dropped()];
+  const { result } = await poll("application");
+  assert.equal(result.processedCount, 1);
+  assert.equal(imapState.constructed.length, 2);
+
+  imapState.constructed = [];
+  imapState.connectFailures = [dropped(), dropped(), dropped()];
+  assert.equal((await poll("application")).result.success, false);
+  assert.equal(imapState.constructed.length, 2, "only one retry");
+
+  imapState.constructed = [];
+  imapState.connectFailures = [Object.assign(new Error("Command failed"), { authenticationFailed: true })];
+  assert.equal((await poll("application")).result.success, false);
+  assert.equal(imapState.constructed.length, 1, "a refused password is not retried");
+});
+
+test("a sync that finds nothing new still counts as the last successful sync", async () => {
+  const { result } = await poll();
+  assert.equal(result.success, true);
+  assert.equal(syncStatus().lastSuccessfulSyncAt, syncStatus().lastSyncCompletedAt);
 });

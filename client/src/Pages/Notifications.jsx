@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { NoResultsArt } from "../components/ui/Art";
+import PageHeader from "../components/ui/PageHeader";
 import { useNavigate } from "react-router-dom";
 import { Bell, Check, CircleCheck } from "lucide-react";
 import UserLayout from "../layouts/UserLayout";
@@ -7,26 +9,38 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "../api/leaveApi";
-import { getRecruitmentRecordRoute } from "../navigation/recruitmentRoutes";
+import BackButton from "../components/ui/BackButton";
+import { NOTIFICATION_MODULES, notificationModule, notificationPath } from "../utils/notificationModules";
+import Pagination from "../components/ui/Pagination";
+import { usePagination } from "../utils/usePagination";
+import { useSessionState } from "../utils/useSessionState";
+import { Loading } from "../components/ui/Loader";
+import { formatDateTime } from "../utils/userTime.js";
+import LoadError from "../components/ui/LoadError";
 
 const timeLabel = (value) => {
   if (!value) return "Time unavailable";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Time unavailable";
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return formatDateTime(date, { dateStyle: "medium", timeStyle: "short" }, "en");
 };
 
 const Notifications = () => {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
-  const [source, setSource] = useState("all");
-  const [category, setCategory] = useState("all");
-  const [readState, setReadState] = useState("all");
+  const [source, setSource] = useSessionState("notifications.source", "all");
+  const [category, setCategory] = useSessionState("notifications.category", "all");
+  const [readState, setReadState] = useSessionState("notifications.read", "all");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  // Kept apart from `error`, which also reports a failed "mark as read".
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const retryLoad = () => {
+    setIsLoading(true);
+    setLoadError("");
+    setAttempt((count) => count + 1);
+  };
 
   useEffect(() => {
     let active = true;
@@ -35,13 +49,13 @@ const Notifications = () => {
         if (active) setNotifications(response.data.data || []);
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || "Unable to load notifications.");
+        if (active) setLoadError(requestError.response?.data?.message || "Unable to load notifications.");
       })
       .finally(() => {
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   const filtered = useMemo(() => notifications.filter((notification) => {
     if (source !== "all" && notification.source !== source) return false;
@@ -50,6 +64,7 @@ const Notifications = () => {
     if (readState === "read" && !notification.isRead) return false;
     return true;
   }), [notifications, source, category, readState]);
+  const pagination = usePagination(filtered, { resetKey: JSON.stringify([source, category, readState]), storageKey: "notifications" });
   const categories = [...new Set(notifications.map((notification) =>
     notification.category || notification.type || "general",
   ))].sort();
@@ -76,13 +91,7 @@ const Notifications = () => {
 
   const open = async (notification) => {
     if (!notification.isRead) await markRead(notification);
-    const recruitment = notification.source === "recruitment";
-    const path = recruitment
-      ? getRecruitmentRecordRoute(notification.type)
-      : notification.type === "birthday_reminder"
-        ? `/employees/${notification.entityId}`
-        : "/leave";
-    navigate(path);
+    navigate(notificationPath(notification));
   };
 
   const unreadCount = notifications.filter((notification) => !notification.isRead).length;
@@ -90,14 +99,8 @@ const Notifications = () => {
   return (
     <UserLayout>
       <main className="space-y-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-teal-700">HRMS</p>
-            <h1 className="mt-1 text-3xl font-bold text-slate-800">Notifications</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              HRMS and recruitment updates · {unreadCount} unread
-            </p>
-          </div>
+        <BackButton />
+        <PageHeader title="Notifications" description={`HRMS and recruitment updates · ${isLoading ? "loading…" : loadError ? "unread count unavailable" : `${unreadCount} unread`}`}>
           {unreadCount > 0 && (
             <button
               type="button"
@@ -107,8 +110,9 @@ const Notifications = () => {
               <Check size={16} /> Mark all read
             </button>
           )}
-        </header>
+        </PageHeader>
 
+        {loadError && <LoadError message={loadError} onRetry={retryLoad} />}
         {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
         <section className="flex flex-wrap gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
@@ -139,25 +143,27 @@ const Notifications = () => {
 
         <section className="space-y-3">
           {isLoading ? (
-            <div className="rounded-2xl bg-white p-6 text-sm text-slate-500">Loading notifications...</div>
-          ) : filtered.length ? filtered.map((notification) => (
+            <Loading variant="centre" label="Loading notifications..." />
+          ) : filtered.length ? pagination.pageItems.map((notification) => {
+            const module = NOTIFICATION_MODULES[notificationModule(notification)];
+            return (
             <article
               key={notification.id}
-              className={`flex items-start gap-4 rounded-2xl p-4 shadow-sm ring-1 ring-slate-200/70 ${
+              data-module={notificationModule(notification)}
+              className={`flex items-start gap-4 rounded-2xl border-l-4 p-4 shadow-sm ring-1 ring-slate-200/70 ${module.accent} ${
                 notification.isRead ? "bg-white" : "bg-teal-50/60"
               }`}
             >
-              <div className={`grid h-10 w-10 shrink-0 place-content-center rounded-xl ${
-                notification.isRead ? "bg-slate-100 text-slate-500" : "bg-teal-100 text-teal-800"
-              }`}>
+              <div className={`grid h-10 w-10 shrink-0 place-content-center rounded-xl ${module.icon}`}>
                 {notification.isRead ? <CircleCheck size={19} /> : <Bell size={19} />}
               </div>
               <button type="button" onClick={() => open(notification)} className="min-w-0 flex-1 text-left">
                 <span className="flex flex-wrap items-center gap-2">
                   <strong className="text-sm text-slate-800">{notification.title || "Notification"}</strong>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                    {notification.source === "recruitment" ? "Recruitment" : "HRMS"}
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${module.badge}`}>
+                    {module.label}
                   </span>
+                  {!notification.isRead && <span className="text-[11px] font-bold uppercase tracking-wide text-teal-700">New</span>}
                 </span>
                 <span className="mt-1 block text-sm text-slate-600">{notification.message || ""}</span>
                 <span className="mt-2 block text-xs text-slate-400">{timeLabel(notification.createdAt)}</span>
@@ -173,11 +179,14 @@ const Notifications = () => {
                 </button>
               )}
             </article>
-          )) : (
+            );
+          }) : loadError ? null : (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              {isLoading ? "Loading..." : "No notifications match these filters."}
+              {notifications.length > 0 && <NoResultsArt />}
+              No notifications match these filters.
             </div>
           )}
+          {!isLoading && <Pagination pagination={pagination} noun="notifications" className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" />}
         </section>
       </main>
     </UserLayout>

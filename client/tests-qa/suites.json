@@ -1,0 +1,79 @@
+[
+  {
+    "suite": "Server unit tests",
+    "command": "cd server && npm test",
+    "covers": "Business rules, validation, payroll, attendance, leave, recruitment, assessments (no database)",
+    "total": 995,
+    "passed": 995,
+    "failed": 0,
+    "skipped": 0,
+    "date": "2026-12-23",
+    "remarks": "Rerun after the fixes for B-001, B-002 and B-003."
+  },
+  {
+    "suite": "Server emulator tests",
+    "command": "cd server && npm run test:emulator",
+    "covers": "The same services against the Firebase Emulator (transactions, conflicts, uniqueness)",
+    "total": 146,
+    "passed": 146,
+    "failed": 0,
+    "skipped": 0,
+    "date": "2026-12-23",
+    "remarks": "Firebase Emulator only."
+  },
+  {
+    "suite": "Client unit tests",
+    "command": "cd client && npm run test:unit",
+    "covers": "Browser-side helpers and formatting",
+    "total": 232,
+    "passed": 232,
+    "failed": 0,
+    "skipped": 0,
+    "date": "2026-12-23",
+    "remarks": ""
+  },
+  {
+    "suite": "Emulator browser tests",
+    "command": "cd client && npm run test:e2e:emulator",
+    "covers": "Real browser + real server + Firebase Emulator: assessments, screening journeys, proposed questionnaires",
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "date": "2026-12-23",
+    "remarks": ""
+  },
+  {
+    "suite": "Browser tests with a fake server (existing)",
+    "command": "cd client && npx playwright test (built copy for 269; dev server for 3 files)",
+    "covers": "Every screen and workflow of the app against recorded fake API answers, desktop and phone layouts",
+    "total": 298,
+    "passed": 298,
+    "failed": 0,
+    "skipped": 0,
+    "date": "2026-12-23",
+    "remarks": "269 passed against a production-build copy; the 29 in bulkEmployeeDelete, employeeDeletion and screenCheck:215 need the dev server and passed there. screenCheck:215 fails against the built copy by design (it loads source files)."
+  },
+  {
+    "suite": "Lint (ESLint, client)",
+    "command": "cd client && npx eslint src test tests tests-emulator tests-qa scripts",
+    "covers": "Code style and obvious mistakes",
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "date": "2026-12-23",
+    "remarks": "No errors or warnings."
+  },
+  {
+    "suite": "Production build",
+    "command": "cd client && npx vite build",
+    "covers": "The app compiles for release",
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "date": "2026-12-23",
+    "remarks": "Built into a scratch folder, not into the project."
+  }
+]

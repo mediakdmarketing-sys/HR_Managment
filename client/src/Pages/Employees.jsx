@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Ban, Download, Eye, Pencil, Plus, Search, Upload, X } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NoResultsArt } from "../components/ui/Art";
+import PageHeader from "../components/ui/PageHeader";
+import { AlertTriangle, Ban, Eye, Pencil, Plus, Search, Upload, X, Trash2, Archive, RotateCcw } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { toast } from "../utils/toast";
 import UserLayout from "../layouts/UserLayout";
+import BackButton from "../components/ui/BackButton";
 import {
   createUser,
+  saveEmployeePhoto,
   disableUser,
   getEmployeeOptions,
   getUsers,
@@ -13,16 +17,36 @@ import {
 import { getUser } from "../utils/auth";
 import { OTHER_BANK, bankOptions, isEmployeeBankDetailsComplete } from "../utils/bank";
 import CsvImportPanel from "../components/CsvImportPanel";
-import PersonnelBulkImport from "../components/PersonnelBulkImport";
+import ExportControl from "../components/ExportControl";
+import EmployeeEditForm from "../components/EmployeeEditForm";
+import JoiningDateSourceFields from "../components/JoiningDateSourceFields";
+import { emptySource, sourceIsBlank, validateJoiningDateSource } from "../utils/joiningDateSource";
+import EmployeeDeletionDialog from "../components/EmployeeDeletionDialog";
+import BulkEmployeeDeleteDialog from "../components/BulkEmployeeDeleteDialog";
+import EmployeeAvatar from "../components/EmployeeAvatar";
+import { EmployeePhotoField } from "../components/EmployeePhotoField";
+import { setEmployeePhoto } from "../utils/employeePhotos";
+import { photoErrorMessage } from "../utils/profilePhoto";
+import Modal from "../components/ui/Modal";
+import Pagination from "../components/ui/Pagination";
+import { useDiscardGuard } from "../components/ui/useDiscardGuard";
+import { usePagination } from "../utils/usePagination";
+import { useSessionState } from "../utils/useSessionState";
+import { employeeReport } from "../utils/reports";
+import { Loading } from "../components/ui/Loader";
+import { confirmAction } from "../utils/confirm";
+import { canonicalDepartment, departmentList, departmentOptions } from "../utils/departments";
+import { userToday } from "../utils/userTime.js";
+import LoadError from "../components/ui/LoadError";
 
-const PAGE_SIZE = 10;
 
 const initialForm = {
-  employeeId: "EXAMPLE-REMOVE",
+  employeeId: "",
   name: "",
   email: "",
   role: "Employee",
-  department: "Software",
+  department: "",
+  status: "Active",
   countryCode: "LK",
   countryOfEmployment: "Sri Lanka",
   address: "",
@@ -55,12 +79,13 @@ const inputClassName =
 
 const employeeImportColumns = [
   ["employeeId", false], ["name", true], ["email", true], ["role", true], ["department", true],
-  ["countryOfEmployment", true], ["countryCode", false], ["address", true], ["city", true],
-  ["country", true], ["postalCode", false, "Required for Sri Lanka"], ["pinCode", false, "Required for India"],
-  ["phone", true], ["personalEmail", false], ["dateOfBirth", false], ["nationalId", false],
-  ["bankName", true], ["otherBankName", false], ["accountHolderName", true], ["accountNumber", true, null, true],
-  ["bankBranch", false], ["bankCode", false], ["bankBranchCode", false], ["micrCode", false], ["ifscCode", false, "Required for India"],
-  ["joiningDate", true], ["lastWorkingDate", false], ["assignedTeamLead", false], ["title", false], ["designation", true],
+  ["status", true],
+  ["dateOfBirth", false], ["countryOfEmployment", false], ["countryCode", false], ["address", false], ["city", false],
+  ["country", false], ["postalCode", false], ["pinCode", false],
+  ["phone", false], ["personalEmail", false], ["nationalId", false],
+  ["bankName", false], ["otherBankName", false], ["accountHolderName", false], ["accountNumber", false, null, true],
+  ["bankBranch", false], ["bankCode", false], ["bankBranchCode", false], ["micrCode", false], ["ifscCode", false],
+  ["joiningDate", false], ["lastWorkingDate", false], ["assignedTeamLead", false], ["title", false], ["designation", false],
 ].map(([key, required, requiredNote, sensitive]) => ({
   key,
   header: key,
@@ -70,37 +95,105 @@ const employeeImportColumns = [
 }));
 
 const employeeImportRequiredHeaders = [
-  ["name"], ["email"], ["role"], ["department"], ["countryOfEmployment"], ["address"],
-  ["city"], ["country"], ["phone"], ["designation"], ["joiningDate"], ["bankName"],
-  ["accountHolderName"], ["accountNumber"],
+  ["name"], ["email"], ["role"], ["department"], ["status"],
 ];
 
-const validateEmployeeImportRow = (row) => {
+// departments: the accepted list (standard departments plus ones already in use).
+const validateEmployeeImportRow = (row, departments = []) => {
   const errors = [];
+  
+  // REQUIRED FIELDS - Exactly 5 core fields
   const required = [
-    ["name", "Name"], ["email", "Email"], ["role", "Role"], ["department", "Department"],
-    ["countryofemployment", "Country of employment"], ["address", "Address"], ["city", "City"],
-    ["country", "Country"], ["phone", "Phone"], ["designation", "Designation"],
-    ["joiningdate", "Joining date"], ["bankname", "Bank name"],
-    ["accountholdername", "Account holder name"], ["accountnumber", "Account number"],
+    ["name", "Name"], 
+    ["email", "Email"], 
+    ["role", "Role"], 
+    ["department", "Department"],
+    ["status", "Status"],
   ];
+  
   required.forEach(([key, label]) => {
     if (!String(row[key] || "").trim()) errors.push(`${label} is required.`);
   });
-  if (row.employeeid && !/^EMP\d{3,}$/i.test(row.employeeid.trim())) errors.push("Employee ID must use EMP followed by at least three digits.");
+  
+  // The department must be one on the list; "seo" and "SEO " are accepted as "SEO".
+  if (String(row.department || "").trim() && !canonicalDepartment(row.department, departments)) {
+    errors.push(`Department must be one of: ${departmentList(departmentOptions(departments))}.`);
+  }
+
+  // Validate Employee ID format if provided
+  if (row.employeeid && !/^EMP\d{3,}$/i.test(row.employeeid.trim())) {
+    errors.push("Employee ID must use EMP followed by at least three digits.");
+  }
+  
+  // Validate Email format
+  if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.email || "").trim())) {
+    errors.push("Email is not valid.");
+  }
+  
+  // Validate Status value (accept all four formats: Active, active, Not Active, inactive)
+  if (row.status) {
+    const statusLower = String(row.status || "").trim().toLowerCase();
+    if (!["active", "not active", "inactive"].includes(statusLower)) {
+      errors.push("Status must be 'Active', 'active', 'Not Active', or 'inactive'.");
+    }
+  }
+  
+  // OPTIONAL FIELDS - Validate format only if provided
+  
+  // Birthday
+  if (row.dateofbirth) {
+    const dateOfBirth = String(row.dateofbirth || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+      errors.push("Birthday must use YYYY-MM-DD format.");
+    } else {
+      const birthDate = new Date(`${dateOfBirth}T00:00:00Z`);
+      if (Number.isNaN(birthDate.getTime()) || birthDate > new Date()) {
+        errors.push("Birthday must be a valid past date.");
+      }
+    }
+  }
+  
+  // Phone
+  if (row.phone && !/^\+?[0-9\s()-]{7,20}$/.test(String(row.phone || "").trim())) {
+    errors.push("Phone number format is not valid.");
+  }
+  
+  // Account Number
+  if (row.accountnumber && !/^\d{6,20}$/.test(String(row.accountnumber || "").replace(/[\s-]/g, ""))) {
+    errors.push("Account number must contain 6 to 20 digits.");
+  }
+  
+  // Country-specific validation only if country is provided
   const country = String(row.countrycode || row.countryofemployment || "").trim().toLowerCase();
-  if ((country === "lk" || country === "sri lanka") && !/^\d{5}$/.test(row.postalcode || "")) {
-    errors.push("Sri Lankan postal code must contain five digits.");
+  
+  if (country === "lk" || country === "sri lanka") {
+    if (row.postalcode && !/^\d{5}$/.test(row.postalcode || "")) {
+      errors.push("Sri Lankan postal code must contain five digits.");
+    }
   }
-  if ((country === "in" || country === "india") && !/^\d{6}$/.test(row.pincode || "")) {
-    errors.push("Indian PIN code must contain six digits.");
+  
+  if (country === "in" || country === "india") {
+    if (row.pincode && !/^\d{6}$/.test(row.pincode || "")) {
+      errors.push("Indian PIN code must contain six digits.");
+    }
+    if (row.ifsccode && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(String(row.ifsccode || "").trim())) {
+      errors.push("Indian IFSC code must be a valid 11-character code.");
+    }
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.email || "").trim())) errors.push("Email is not valid.");
-  if (!/^\+?[0-9\s()-]{7,20}$/.test(String(row.phone || "").trim())) errors.push("Phone number is not valid.");
-  if (!/^\d{6,20}$/.test(String(row.accountnumber || "").replace(/[\s-]/g, ""))) errors.push("Account number must contain 6 to 20 digits.");
-  if ((country === "in" || country === "india") && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(row.ifsccode || "").trim().toUpperCase())) {
-    errors.push("Indian employees require a valid IFSC code.");
+  
+  // Joining Date
+  if (row.joiningdate) {
+    const joiningDate = String(row.joiningdate || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(joiningDate)) {
+      errors.push("Joining date must use YYYY-MM-DD format.");
+    }
   }
+  
+  // Personal Email
+  if (row.personalemail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.personalemail || "").trim())) {
+    errors.push("Personal email is not valid.");
+  }
+  
   return errors;
 };
 
@@ -116,59 +209,99 @@ const validateNewEmployee = (form) => {
   const requireText = (field, label) => {
     if (!String(form[field] || "").trim()) errors[field] = `${label} is required.`;
   };
-  if (form.employeeId && !/^EMP\d{3,}$/i.test(form.employeeId.trim())) {
-    errors.employeeId = "Employee ID must use EMP followed by at least three digits.";
-  }
+  
+  // REQUIRED FIELDS - Core 5 fields
   requireText("name", "Name");
-  if (String(form.name || "").trim().length < 2) errors.name = "Enter at least 2 characters.";
+  if (String(form.name || "").trim().length > 0 && String(form.name || "").trim().length < 2) {
+    errors.name = "Enter at least 2 characters.";
+  }
+  
   requireText("email", "Company email");
   if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
     errors.email = "Enter a valid email address.";
   }
-  requireText("phone", "Phone number");
+  
+  requireText("role", "Role");
+  requireText("department", "Department");
+  
+  // Status is required - but typically set via dropdown, not text input
+  if (!form.status || !["Active", "Not Active"].includes(form.status)) {
+    errors.status = "Status is required and must be either 'Active' or 'Not Active'.";
+  }
+  
+  // Employee ID - Optional but must be valid if provided
+  if (form.employeeId && !/^EMP\d{3,}$/i.test(form.employeeId.trim())) {
+    errors.employeeId = "Employee ID must use EMP followed by at least three digits.";
+  }
+  
+  // OPTIONAL FIELDS - Validate format only if provided
+  
+  // Birthday (dateOfBirth) is OPTIONAL
+  if (form.dateOfBirth) {
+    if (!isValidIsoDate(form.dateOfBirth)) {
+      errors.dateOfBirth = "Enter a valid birthday (YYYY-MM-DD).";
+    } else if (form.dateOfBirth > userToday()) {
+      errors.dateOfBirth = "Birthday must be a past date.";
+    }
+  }
+  
   if (form.phone && !/^\+?[0-9\s()-]{7,20}$/.test(form.phone.trim())) {
     errors.phone = "Enter a valid phone number.";
   }
-  requireText("role", "Role");
-  requireText("department", "Department");
-  requireText("designation", "Designation");
-  requireText("joiningDate", "Joining date");
+  
+  if (form.designation && String(form.designation || "").trim().length > 100) {
+    errors.designation = "Designation must be 100 characters or fewer.";
+  }
+  
   if (form.joiningDate && !isValidIsoDate(form.joiningDate)) {
     errors.joiningDate = "Enter a valid joining date.";
   }
+  
   if (form.lastWorkingDate && !isValidIsoDate(form.lastWorkingDate)) {
     errors.lastWorkingDate = "Enter a valid last working date.";
   }
-  if (form.dateOfBirth && (!isValidIsoDate(form.dateOfBirth) || form.dateOfBirth > new Date().toISOString().slice(0, 10))) {
-    errors.dateOfBirth = "Enter a valid date of birth.";
+  
+  if (form.address && String(form.address || "").trim().length > 250) {
+    errors.address = "Address must be 250 characters or fewer.";
   }
-  requireText("address", "Address");
-  requireText("city", "City");
-  requireText("country", "Country");
-  if (!form.countryCode) errors.countryCode = "Select a country of employment.";
-  if (form.countryCode === "LK" && !/^\d{5}$/.test(form.postalCode || "")) {
+  
+  if (form.city && String(form.city || "").trim().length > 100) {
+    errors.city = "City must be 100 characters or fewer.";
+  }
+  
+  if (form.country && String(form.country || "").trim().length > 100) {
+    errors.country = "Country must be 100 characters or fewer.";
+  }
+  
+  // Country-specific validation only if country is selected
+  if (form.countryCode === "LK" && form.postalCode && !/^\d{5}$/.test(form.postalCode || "")) {
     errors.postalCode = "Enter a valid five-digit postal code.";
   }
-  if (form.countryCode === "IN" && !/^\d{6}$/.test(form.pinCode || "")) {
+  
+  if (form.countryCode === "IN" && form.pinCode && !/^\d{6}$/.test(form.pinCode || "")) {
     errors.pinCode = "Enter a valid six-digit PIN code.";
   }
-  if (!form.bankName) errors.bankName = "Select a bank.";
-  if (form.bankName === OTHER_BANK && !String(form.otherBankName || "").trim()) {
+  
+  if (form.bankName && form.bankName === OTHER_BANK && !String(form.otherBankName || "").trim()) {
     errors.otherBankName = "Enter the bank name.";
   }
-  requireText("accountHolderName", "Account holder name");
-  if (String(form.accountHolderName || "").trim().length < 2) {
+  
+  if (form.accountHolderName && String(form.accountHolderName || "").trim().length > 0 && String(form.accountHolderName || "").trim().length < 2) {
     errors.accountHolderName = "Enter at least 2 characters.";
   }
-  if (!/^\d{6,20}$/.test(String(form.accountNumber || "").replace(/[\s-]/g, ""))) {
+  
+  if (form.accountNumber && !/^\d{6,20}$/.test(String(form.accountNumber || "").replace(/[\s-]/g, ""))) {
     errors.accountNumber = "Account number must contain 6 to 20 digits.";
   }
-  if (form.countryCode === "IN" && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(form.ifscCode || "").trim().toUpperCase())) {
+  
+  if (form.countryCode === "IN" && form.ifscCode && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(String(form.ifscCode || "").trim())) {
     errors.ifscCode = "Enter a valid 11-character IFSC code.";
   }
+  
   if (form.personalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.personalEmail.trim())) {
     errors.personalEmail = "Enter a valid personal email address.";
   }
+  
   return errors;
 };
 
@@ -176,6 +309,21 @@ const isValidIsoDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
+// Badge colours by department (lower case). Other departments get the neutral grey badge.
+const DEPARTMENT_COLORS = {
+  "web development": "bg-blue-100 text-blue-700",
+  admin: "bg-amber-100 text-amber-700",
+  "social media": "bg-purple-100 text-purple-700",
+  "ghl crm": "bg-cyan-100 text-cyan-700",
+  "content writer": "bg-pink-100 text-pink-700",
+  seo: "bg-emerald-100 text-emerald-700",
+  csr: "bg-rose-100 text-rose-700",
+  "commission calculator": "bg-orange-100 text-orange-700",
+  software: "bg-blue-100 text-blue-700",
+  "digital marketing": "bg-purple-100 text-purple-700",
+  hr: "bg-amber-100 text-amber-700",
 };
 
 function Employees() {
@@ -186,21 +334,42 @@ function Employees() {
   const [employeeOptions, setEmployeeOptions] = useState({
     roles: [],
     departments: [],
+    managedDepartments: [],
     countries: [],
     banksByCountry: {},
     assignedTeamLeads: [],
   });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("All departments");
-  const [statusFilter, setStatusFilter] = useState("All statuses");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryLoad = () => {
+    setIsLoading(true);
+    setLoadError("");
+    setLoadAttempt((count) => count + 1);
+  };
+  const [searchTerm, setSearchTerm] = useSessionState("employees.search", "");
+  const [departmentFilter, setDepartmentFilter] = useSessionState("employees.department", "All departments");
+  const [statusFilter, setStatusFilter] = useSessionState("employees.status", "All statuses");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState(null);
+  // The employee whose delete / archive / restore dialog is open, and which action it opened with.
+  const [managing, setManaging] = useState(null);
+  // Bulk delete: the ticked employee ids (kept across pages) and the employees in the open dialog.
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleting, setBulkDeleting] = useState(null);
   const [form, setForm] = useState(initialForm);
+  // The optional photo chosen in the Add form, and one waiting to be uploaded again because the
+  // employee was saved but the photo was not.
+  const [newPhoto, setNewPhoto] = useState(null);
+  const [photoRetry, setPhotoRetry] = useState(null);
+  const [retryingPhoto, setRetryingPhoto] = useState(false);
   const [formErrors, setFormErrors] = useState({});
+  // Where the joining date comes from (3A.2): one source for a new employee, one common source for an import file.
+  const [joiningSource, setJoiningSource] = useState(emptySource());
+  const [showJoiningSourceErrors, setShowJoiningSourceErrors] = useState(false);
+  const [importSource, setImportSource] = useState(emptySource());
+  const [showImportSourceErrors, setShowImportSourceErrors] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [disablingId, setDisablingId] = useState(null);
   // Refs block a second click that lands before React re-renders the disabled button.
@@ -237,7 +406,23 @@ function Employees() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadAttempt]);
+
+  // One list for the filter, the Add form and the import check: the standard departments, then any
+  // other department an existing employee already has (those stay valid and are never rewritten).
+  const departmentChoices = useMemo(
+    () => departmentOptions([...employeeOptions.departments, ...employees.map((employee) => employee.department)]),
+    [employeeOptions.departments, employees],
+  );
+  const checkImportRow = useCallback((row) => validateEmployeeImportRow(row, departmentChoices), [departmentChoices]);
+  // A new employee starts in the first listed department (the list comes from the server).
+  // The import template's dropdown and a new employee's starting department use the managed list only;
+  // departments that only old records still carry stay accepted but are not offered for new people.
+  const managedChoices = useMemo(
+    () => (employeeOptions.managedDepartments?.length ? employeeOptions.managedDepartments : departmentChoices),
+    [employeeOptions.managedDepartments, departmentChoices],
+  );
+  const firstDepartment = managedChoices[0] || "";
 
   const filteredEmployees = useMemo(() => {
     const search = searchTerm.trim().toLowerCase();
@@ -246,58 +431,64 @@ function Employees() {
       const matchesSearch =
         !search ||
       String(employee.name || "").toLowerCase().includes(search) ||
-      String(employee.email || "").toLowerCase().includes(search);
+      String(employee.email || "").toLowerCase().includes(search) ||
+      String(employee.department || "").toLowerCase().includes(search);
       const matchesDepartment =
         departmentFilter === "All departments" ||
         employee.department === departmentFilter;
+      // Archived employees leave the everyday list; the Archived filter shows them.
       const matchesStatus =
-        statusFilter === "All statuses" || employee.status === statusFilter;
+        statusFilter === "All statuses" ? employee.status !== "Archived" : employee.status === statusFilter;
 
       return matchesSearch && matchesDepartment && matchesStatus;
     });
   }, [employees, searchTerm, departmentFilter, statusFilter]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredEmployees.length / PAGE_SIZE),
-  );
-  const displayedPage = Math.min(currentPage, totalPages);
-  const visibleEmployees = filteredEmployees.slice(
-    (displayedPage - 1) * PAGE_SIZE,
-    displayedPage * PAGE_SIZE,
-  );
+  const pagination = usePagination(filteredEmployees, { resetKey: JSON.stringify([searchTerm.trim(), departmentFilter, statusFilter]), storageKey: "employees" });
+  const visibleEmployees = pagination.pageItems;
+
+  // Only HR can bulk delete, never one's own account, and a ticked employee that a filter or
+  // search now hides is no longer selected, so the dialog never lists someone out of sight.
+  const columnCount = canAddEmployee ? 7 : 6;
+  const selectedEmployees = useMemo(() => {
+    if (!canAddEmployee || !selectedIds.length) return [];
+    const wanted = new Set(selectedIds);
+    return filteredEmployees.filter((employee) => wanted.has(employee.id) && employee.id !== user?.id);
+  }, [canAddEmployee, filteredEmployees, selectedIds, user?.id]);
+  const selectedSet = useMemo(() => new Set(selectedEmployees.map((employee) => employee.id)), [selectedEmployees]);
+  const selectableOnPage = canAddEmployee ? visibleEmployees.filter((employee) => employee.id !== user?.id) : [];
+  const selectedOnPage = selectableOnPage.filter((employee) => selectedSet.has(employee.id)).length;
+  const allOnPageSelected = selectableOnPage.length > 0 && selectedOnPage === selectableOnPage.length;
+  const toggleEmployee = (id) => setSelectedIds(() => (selectedSet.has(id) ? [...selectedSet].filter((item) => item !== id) : [...selectedSet, id]));
+  const togglePage = () => {
+    const pageIds = selectableOnPage.map((employee) => employee.id);
+    setSelectedIds(() => (allOnPageSelected
+      ? [...selectedSet].filter((id) => !pageIds.includes(id))
+      : [...new Set([...selectedSet, ...pageIds])]));
+  };
+  // A new record must not be thrown away by an accidental click outside the popup.
+  const addGuard = useDiscardGuard(isModalOpen);
+  const closeAddModal = async () => { if (await addGuard.mayDiscard()) setIsModalOpen(false); };
 
   const updateSearch = (event) => {
     setSearchTerm(event.target.value);
-    setCurrentPage(1);
   };
 
   const updateDepartment = (event) => {
     setDepartmentFilter(event.target.value);
-    setCurrentPage(1);
   };
 
   const updateStatus = (event) => {
     setStatusFilter(event.target.value);
-    setCurrentPage(1);
   };
 
   const clearFilters = () => {
     setSearchTerm("");
     setDepartmentFilter("All departments");
     setStatusFilter("All statuses");
-    setCurrentPage(1);
   };
 
-  const departmentBadgeClass = (department) => {
-    const departmentColors = {
-      Software: "bg-blue-100 text-blue-700",
-      "Digital Marketing": "bg-purple-100 text-purple-700",
-      HR: "bg-amber-100 text-amber-700",
-    };
-
-    return departmentColors[department] || "bg-slate-100 text-slate-600";
-  };
+  const departmentBadgeClass = (department) => DEPARTMENT_COLORS[String(department || "").trim().toLowerCase()] || "bg-slate-100 text-slate-600";
 
   const updateForm = (event) => {
     const { name, value } = event.target;
@@ -351,18 +542,45 @@ function Employees() {
     employeeOptions.banksByCountry?.[form.countryCode],
   );
 
+  const uploadNewPhoto = async (employee, photo) => {
+    try {
+      await saveEmployeePhoto(employee.id, photo);
+      setEmployeePhoto(employee.id, photo);
+      setPhotoRetry(null);
+    } catch (error) {
+      setPhotoRetry({ employee, photo, message: photoErrorMessage(error) });
+    }
+  };
+
+  const retryPhoto = async () => {
+    setRetryingPhoto(true);
+    await uploadNewPhoto(photoRetry.employee, photoRetry.photo);
+    setRetryingPhoto(false);
+  };
+
   const addEmployee = async (event) => {
     event.preventDefault();
     if (!canAddEmployee || savingRef.current) return;
-    const errors = validateNewEmployee(form);
+    const submitted = { ...form, department: form.department || firstDepartment };
+    const errors = validateNewEmployee(submitted);
     setFormErrors(errors);
     if (Object.keys(errors).length) return;
+    let joiningDateSource;
+    if (String(form.joiningDate || "").trim()) {
+      const checked = validateJoiningDateSource(joiningSource, { mode: "create" });
+      if (!checked.ok) {
+        setShowJoiningSourceErrors(true);
+        return;
+      }
+      joiningDateSource = checked.value;
+    }
     savingRef.current = true;
     setIsSaving(true);
 
     try {
       const response = await createUser({
-        ...form,
+        ...submitted,
+        ...(joiningDateSource ? { joiningDateSource } : {}),
         employeeId: form.employeeId || undefined,
         bankName: form.bankName === OTHER_BANK ? OTHER_BANK : form.bankName,
       });
@@ -370,12 +588,17 @@ function Employees() {
         response.data.data,
         ...currentEmployees,
       ]);
+      const photo = newPhoto;
       setForm(initialForm);
+      setJoiningSource(emptySource());
+      setShowJoiningSourceErrors(false);
+      setNewPhoto(null);
       setFormErrors({});
       setIsModalOpen(false);
-      setCurrentPage(1);
+      pagination.setPage(1);
       setLoadError("");
       toast.success("Employee added successfully", { theme: "dark" });
+      if (photo) await uploadNewPhoto(response.data.data, photo);
     } catch (error) {
       const message =
         error.response?.data?.message || "Unable to add employee.";
@@ -388,7 +611,7 @@ function Employees() {
 
   const disableEmployee = async (employee) => {
     if (disablingRef.current) return;
-    if (!window.confirm(`Mark ${employee.name}'s employee record as inactive?`)) return;
+    if (!(await confirmAction("The record is kept and can be reactivated.", { title: `Mark ${employee.name}'s employee record as inactive?`, confirmLabel: "Mark inactive", tone: "danger" }))) return;
     disablingRef.current = true;
     setDisablingId(employee.id);
 
@@ -408,8 +631,33 @@ function Employees() {
     }
   };
 
-  const importEmployeeContent = async (content) => {
-    const response = await importEmployeesCsv(content);
+  const reloadEmployees = async () => {
+    try {
+      const response = await getUsers(1, "all", 1000);
+      setEmployees(response.data.data.users);
+    } catch {
+      toast.info("Saved, but the employee list could not be refreshed.");
+    }
+  };
+
+  // Read-only check on the server: validation and duplicates, nothing is saved.
+  // The one common source for the whole file. Left empty it is not sent (the server asks for it only if a row has a
+  // joining date); half-filled, it is refused here with the same message the server uses.
+  const commonSource = () => {
+    if (sourceIsBlank(importSource)) return undefined;
+    const checked = validateJoiningDateSource(importSource, { mode: "import" });
+    if (!checked.ok) {
+      setShowImportSourceErrors(true);
+      throw new Error(checked.error);
+    }
+    return checked.value;
+  };
+
+  const previewEmployeeContent = async (content, fileName) =>
+    (await importEmployeesCsv(content, { dryRun: true, joiningDateSource: commonSource(), fileName })).data.data;
+
+  const importEmployeeContent = async (content, fileName) => {
+    const response = await importEmployeesCsv(content, { joiningDateSource: commonSource(), fileName });
     const result = response.data.data;
     toast.success(`Import finished: ${result.imported} imported, ${result.duplicates} duplicates, ${result.skipped} skipped, ${result.failed} failed.`, { theme: "dark" });
     if (result.imported) {
@@ -423,29 +671,16 @@ function Employees() {
     return result;
   };
 
-  const refreshEmployees = async () => {
-    try {
-      const employeesResponse = await getUsers(1, "all", 1000);
-      setEmployees(employeesResponse.data.data.users);
-    } catch {
-      toast.info("Could not refresh employee list.", { theme: "dark" });
-    }
-  };
-
   return (
     <>
     <UserLayout>
       <div className="space-y-6">
-        <div className="bg-linear-to-r from-slate-900 to-teal-700 rounded-3xl p-8 text-white shadow-lg">
-          <h1 className="text-4xl font-bold">Employee Management</h1>
-          <p className="mt-3 text-slate-200">
-            Search, filter and manage your employee directory.
-          </p>
-        </div>
+        <BackButton />
+        <PageHeader title="Employee Management" description="Search, filter and manage your employee directory." />
 
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center">
+            <div className="relative flex-1 lg:min-w-64">
               <Search
                 size={19}
                 className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
@@ -454,7 +689,7 @@ function Employees() {
                 type="search"
                 value={searchTerm}
                 onChange={updateSearch}
-                placeholder="Search by name or email..."
+                placeholder="Search by name, email or department..."
                 className={`${inputClassName} mt-0 pl-11`}
               />
             </div>
@@ -466,9 +701,7 @@ function Employees() {
               aria-label="Filter by department"
             >
               <option>All departments</option>
-              <option>Software</option>
-              <option>Digital Marketing</option>
-              <option>HR</option>
+              {departmentChoices.map((department) => <option key={department}>{department}</option>)}
             </select>
 
             <select
@@ -480,6 +713,7 @@ function Employees() {
               <option>All statuses</option>
               <option>Active</option>
               <option>Not Active</option>
+              <option>Archived</option>
             </select>
 
             <button
@@ -500,39 +734,26 @@ function Employees() {
                 <button
                   type="button"
                   onClick={() => setIsImportOpen(true)}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-teal-200 px-4 py-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-50"
+                  title="Import employees from a CSV or Excel file"
                 >
-                  <Download size={17} />
-                  CSV template
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsImportOpen(true)}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-teal-200 px-4 py-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 disabled:opacity-50"
-                >
-                  <Upload size={17} />
-                  Import CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsBulkImportOpen(true)}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-teal-300 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-100"
-                  title="Import CSV with row-level validation preview"
-                >
-                  <Upload size={17} />
-                  Bulk Import (Preview)
+                  <Upload size={16} aria-hidden="true" />
+                  Import
                 </button>
                 <button
                   type="button"
                 disabled={!employeeOptions.countries.length}
                 onClick={() => {
                   setForm(initialForm);
+                  setJoiningSource(emptySource());
+                  setShowJoiningSourceErrors(false);
+                  setNewPhoto(null);
                   setFormErrors({});
                   setIsModalOpen(true);
                 }}
                   className="flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
                 >
-                  <Plus size={18} />
+                  <Plus size={16} aria-hidden="true" />
                   Add employee
                 </button>
               </>
@@ -540,60 +761,125 @@ function Employees() {
           </div>
           {canAddEmployee && (
             <p className="mt-4 text-xs leading-5 text-slate-500">
-              Employee ID may be blank for automatic assignment. New employee imports require contact,
-              address, designation, joining date and country-appropriate bank details.
-              Imports are limited to 2 MB and 1,000 data rows.
+              <strong>Required fields:</strong> Name, Email, Department, Role, and Status.{" "}
+              <strong>Optional:</strong> All other employee profile details including birthday, address, contact, employment dates, and bank details. 
+              Employee ID may be left blank for automatic assignment. Imports are limited to 2 MB and 1,000 data rows.
             </p>
           )}
         </section>
 
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">Export follows the search and filters above. Bank details are not included.</p>
+          <ExportControl
+            label="Export employees"
+            count={filteredEmployees.length}
+            disabled={isLoading || Boolean(loadError)}
+            fileName="employees"
+            sheetName="Employees"
+            report={() => employeeReport(filteredEmployees)}
+          />
+        </div>
+
+        {photoRetry && (
+          <div role="alert" data-testid="photo-retry" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+            <p><strong>{photoRetry.employee.name}</strong> was added, but the profile photo was not saved. {photoRetry.message}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={retryPhoto} disabled={retryingPhoto} className="rounded-xl bg-amber-700 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60">{retryingPhoto ? "Uploading..." : "Retry photo upload"}</button>
+              <button type="button" onClick={() => setPhotoRetry(null)} disabled={retryingPhoto} className="rounded-xl px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">Dismiss</button>
+            </div>
+          </div>
+        )}
+
         <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          {selectedEmployees.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-red-50 px-6 py-3" data-testid="bulk-bar">
+              <p className="text-sm font-semibold text-slate-800" role="status">{selectedEmployees.length} selected</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setSelectedIds([])} className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-white">
+                  Clear selection
+                </button>
+                <button type="button" onClick={() => setBulkDeleting(selectedEmployees)} className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                  <Trash2 size={16} aria-hidden="true" /> Delete selected ({selectedEmployees.length})
+                </button>
+              </div>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 text-center">
                 <tr>
-                  <th className="px-6 py-4 font-semibold">Name</th>
-                  <th className="px-6 py-4 font-semibold">Email</th>
-                  <th className="px-6 py-4 font-semibold">Role</th>
-                  <th className="px-6 py-4 font-semibold">Department</th>
-                  <th className="px-6 py-4 font-semibold">Actions</th>
-                  <th className="px-6 py-4 font-semibold">Status</th>
+                  {canAddEmployee && (
+                    <th className="w-10 px-4 py-4">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all employees on this page"
+                        title="Select all employees on this page"
+                        checked={allOnPageSelected}
+                        ref={(element) => { if (element) element.indeterminate = selectedOnPage > 0 && !allOnPageSelected; }}
+                        disabled={isLoading || selectableOnPage.length === 0}
+                        onChange={togglePage}
+                        className="h-4 w-4 cursor-pointer"
+                      />
+                    </th>
+                  )}
+                  <th className="px-3 py-4 font-semibold">Name</th>
+                  <th className="px-3 py-4 font-semibold">Email</th>
+                  <th className="px-3 py-4 font-semibold">Role</th>
+                  <th className="px-3 py-4 font-semibold">Department</th>
+                  <th className="px-3 py-4 font-semibold">Actions</th>
+                  <th className="px-3 py-4 font-semibold">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-center">
                 {isLoading ? (
                   <tr>
-                    <td colSpan="6" className="px-6 py-12 text-center text-sm text-slate-500">
-                      Loading employees...
+                    <td colSpan={columnCount} className="px-6 py-12 text-center text-sm text-slate-500"><div className="table-state">
+                      <Loading variant="centre" label="Loading employees..." /></div>
                     </td>
                   </tr>
                 ) : loadError ? (
                   <tr>
-                    <td colSpan="6" className="px-6 py-12 text-center text-sm text-red-600">
-                      {loadError}
+                    <td colSpan={columnCount} className="px-6 py-8"><div className="table-state">
+                      <LoadError message={loadError} onRetry={retryLoad} /></div>
                     </td>
                   </tr>
                 ) : visibleEmployees.length > 0 ? (
                   visibleEmployees.map((employee) => (
                     <tr
                       key={employee.id}
-                      className="transition hover:bg-slate-50"
+                      className={`transition hover:bg-slate-50 ${selectedSet.has(employee.id) ? "bg-red-50/50" : ""}`}
                     >
-                      <td className="px-6 py-4 font-semibold text-slate-800">
-                        {employee.name}
+                      {canAddEmployee && (
+                        <td className="w-10 px-4 py-4">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${employee.name}`}
+                            title={employee.id === user?.id ? "You cannot delete your own account" : undefined}
+                            checked={selectedSet.has(employee.id)}
+                            disabled={employee.id === user?.id}
+                            onChange={() => toggleEmployee(employee.id)}
+                            className="h-4 w-4 cursor-pointer disabled:cursor-not-allowed"
+                          />
+                        </td>
+                      )}
+                      <td className="px-3 py-4 font-semibold text-slate-800">
+                        <span className="flex items-center justify-center gap-2">
+                          <EmployeeAvatar id={employee.id} name={employee.name} />
+                          <Link to={`/employees/${encodeURIComponent(employee.id)}`} className="text-slate-800 underline-offset-2 hover:text-teal-700 hover:underline focus-visible:underline">{employee.name}</Link>
+                        </span>
                         {!isEmployeeBankDetailsComplete(employee) && (
                           <span className="mt-1 flex items-center justify-center gap-1 text-xs font-medium text-amber-700">
                             <AlertTriangle size={13} /> Bank details incomplete
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-sm text-slate-500">
+                      <td className="break-all px-3 py-4 text-sm text-slate-500">
                         {employee.email}
                       </td>
-                      <td className="px-6 py-4 text-sm text-slate-600">
+                      <td className="px-3 py-4 text-sm text-slate-600">
                         {employee.role}
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-4">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${departmentBadgeClass(
                             employee.department,
@@ -602,7 +888,7 @@ function Employees() {
                           {employee.department}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-4">
                         <div className="flex justify-center gap-2">
                           <button
                             type="button"
@@ -615,7 +901,8 @@ function Employees() {
                           <button
                             type="button"
                             title="Edit employee"
-                            onClick={() => navigate(`/employees/${employee.id}/edit`)}
+                            onClick={() => setEditingEmployee(employee)}
+                            aria-label={`Edit ${employee.name}`}
                             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
                           >
                             <Pencil size={17} />
@@ -630,14 +917,50 @@ function Employees() {
                           >
                             <Ban size={17} />
                           </button>
+                          {canAddEmployee && (employee.status === "Archived" ? (
+                            <button
+                              type="button"
+                              title="Restore employee"
+                              onClick={() => setManaging({ employee, action: "restore" })}
+                              aria-label={`Restore ${employee.name}`}
+                              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700"
+                            >
+                              <RotateCcw size={17} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              title={employee.id === user?.id ? "You cannot archive your own account" : "Archive employee"}
+                              disabled={employee.id === user?.id}
+                              onClick={() => setManaging({ employee, action: "archive" })}
+                              aria-label={`Archive ${employee.name}`}
+                              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <Archive size={17} />
+                            </button>
+                          ))}
+                          {canAddEmployee && (
+                            <button
+                              type="button"
+                              title={employee.id === user?.id ? "You cannot delete your own account" : "Delete employee profile or data"}
+                              disabled={employee.id === user?.id}
+                              onClick={() => setManaging({ employee, action: "delete" })}
+                              aria-label={`Delete ${employee.name}`}
+                              className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <Trash2 size={17} />
+                            </button>
+                          )}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-4">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             employee.status === "Active"
                               ? "bg-emerald-100 text-emerald-700"
-                              : "bg-slate-100 text-slate-500"
+                              : employee.status === "Archived"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-slate-500"
                           }`}
                         >
                           {employee.status}
@@ -648,10 +971,11 @@ function Employees() {
                 ) : (
                   <tr>
                     <td
-                      colSpan="6"
+                      colSpan={columnCount}
                       className="px-6 py-12 text-center text-sm text-slate-500"
-                    >
-                      No employees match your search or filters.
+                    ><div className="table-state">
+                      {employees.length > 0 && <NoResultsArt />}
+                      No employees match your search or filters.</div>
                     </td>
                   </tr>
                 )}
@@ -659,32 +983,7 @@ function Employees() {
             </table>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-slate-100 px-6 py-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Page {displayedPage} of {totalPages} · {filteredEmployees.length}{" "}
-              records
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={displayedPage === 1}
-                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                className="rounded-lg px-3 py-2 font-medium transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
-              >
-                ← Previous
-              </button>
-              <button
-                type="button"
-                disabled={displayedPage === totalPages}
-                onClick={() =>
-                  setCurrentPage((page) => Math.min(totalPages, page + 1))
-                }
-                className="rounded-lg px-3 py-2 font-medium transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
-              >
-                Next →
-              </button>
-            </div>
-          </div>
+          <Pagination pagination={pagination} noun="employees" always className="border-t border-slate-100 !px-6" />
         </section>
       </div>
 
@@ -693,12 +992,11 @@ function Employees() {
           className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setIsModalOpen(false);
-            }
+            if (event.target === event.currentTarget) closeAddModal();
           }}
         >
           <div
+            {...addGuard.panelProps}
             className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
             role="dialog"
             aria-modal="true"
@@ -718,7 +1016,7 @@ function Employees() {
               </div>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeAddModal}
                 className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                 aria-label="Close add employee dialog"
               >
@@ -727,6 +1025,10 @@ function Employees() {
             </div>
 
             <form noValidate onSubmit={addEmployee} className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <EmployeePhotoField photo={newPhoto} onChange={setNewPhoto} name={form.name} disabled={isSaving} />
+              </div>
+
               <label className="block text-sm font-semibold text-slate-700">
                 Employee ID (optional)
                 <input
@@ -826,17 +1128,35 @@ function Employees() {
                   <select
                     required
                     name="department"
-                    value={form.department}
+                    value={form.department || firstDepartment}
                     onChange={updateForm}
                     className={fieldClass("department")}
                     aria-invalid={Boolean(formErrors.department)}
                     aria-describedby={formErrors.department ? "department-error" : undefined}
                   >
-                    {[...new Set([form.department, ...employeeOptions.departments].filter(Boolean))].map((department) => (
+                    {!form.department && !firstDepartment && <option value="">Choose a department</option>}
+                    {departmentOptions([...departmentChoices, form.department]).map((department) => (
                       <option key={department}>{department}</option>
                     ))}
                   </select>
                   <FieldError errors={formErrors} name="department" />
+                </label>
+
+                <label className="block text-sm font-semibold text-slate-700">
+                  Status
+                  <select
+                    required
+                    name="status"
+                    value={form.status}
+                    onChange={updateForm}
+                    className={fieldClass("status")}
+                    aria-invalid={Boolean(formErrors.status)}
+                    aria-describedby={formErrors.status ? "status-error" : undefined}
+                  >
+                    <option>Active</option>
+                    <option>Not Active</option>
+                  </select>
+                  <FieldError errors={formErrors} name="status" />
                 </label>
               </div>
 
@@ -909,6 +1229,9 @@ function Employees() {
                 />
                 <FieldError errors={formErrors} name="joiningDate" />
               </label>
+              {String(form.joiningDate || "").trim() && (
+                <JoiningDateSourceFields mode="create" value={joiningSource} onChange={setJoiningSource} showErrors={showJoiningSourceErrors} testId="add-joining-source" />
+              )}
 
               <label className="block text-sm font-semibold text-slate-700">
                 Last working day (optional)
@@ -918,7 +1241,7 @@ function Employees() {
 
               <label className="block text-sm font-semibold text-slate-700">
                 Date of birth (optional)
-                <input type="date" max={new Date().toISOString().slice(0, 10)} name="dateOfBirth" value={form.dateOfBirth} onChange={updateForm} className={fieldClass("dateOfBirth")} aria-invalid={Boolean(formErrors.dateOfBirth)} aria-describedby={formErrors.dateOfBirth ? "dateOfBirth-error" : undefined} />
+                <input type="date" max={userToday()} name="dateOfBirth" value={form.dateOfBirth} onChange={updateForm} className={fieldClass("dateOfBirth")} aria-invalid={Boolean(formErrors.dateOfBirth)} aria-describedby={formErrors.dateOfBirth ? "dateOfBirth-error" : undefined} />
                 <FieldError errors={formErrors} name="dateOfBirth" />
               </label>
 
@@ -1010,57 +1333,6 @@ function Employees() {
                   <FieldError errors={formErrors} name="pinCode" />
                 </label>
               )}
-              {isImportOpen && canAddEmployee && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-                  <div className="my-6 max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl sm:p-6">
-                    <div className="mb-4 flex justify-end">
-                      <button type="button" onClick={() => setIsImportOpen(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-white">Close</button>
-                    </div>
-                    <CsvImportPanel
-                      title="Import employees"
-                      description="File upload, spreadsheet paste and manual rows all use the same HR-authorized employee creation and duplicate checks."
-                      columns={employeeImportColumns}
-                      requiredHeaderGroups={employeeImportRequiredHeaders}
-                      validateRow={validateEmployeeImportRow}
-                      templateName="employee-import-template.csv"
-                      sampleRow={{
-                        employeeId: "",
-                        name: "Example Employee",
-                        email: "example.employee@example.test",
-                        role: "Employee",
-                        department: "Operations",
-                        countryOfEmployment: "Sri Lanka",
-                        countryCode: "LK",
-                        address: "123 Example Street",
-                        city: "Colombo",
-                        country: "Sri Lanka",
-                        postalCode: "00100",
-                        pinCode: "",
-                        phone: "+94 77 123 4567",
-                        personalEmail: "example.personal@example.test",
-                        dateOfBirth: "",
-                        nationalId: "",
-                        bankName: "People's Bank",
-                        otherBankName: "",
-                        accountHolderName: "Example Employee",
-                        accountNumber: "1234567890",
-                        bankBranch: "Colombo",
-                        bankCode: "",
-                        bankBranchCode: "",
-                        micrCode: "",
-                        ifscCode: "",
-                        joiningDate: "2026-01-01",
-                        lastWorkingDate: "",
-                        assignedTeamLead: "Not assigned",
-                        title: "",
-                        designation: "Coordinator",
-                      }}
-                      onImport={importEmployeeContent}
-                    />
-                  </div>
-                </div>
-              )}
-
               <label className="block text-sm font-semibold text-slate-700">
                 Bank
                 <select
@@ -1183,6 +1455,7 @@ function Employees() {
               <div className="flex justify-end gap-3 pt-3 sm:col-span-2">
                 <button
                   type="button"
+                  data-dismiss
                   onClick={() => setIsModalOpen(false)}
                   className="rounded-xl px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
                 >
@@ -1201,11 +1474,114 @@ function Employees() {
         </div>
       )}
     </UserLayout>
-    {isBulkImportOpen && (
-      <PersonnelBulkImport
-        onImported={() => { setIsBulkImportOpen(false); refreshEmployees(); }}
-        onClose={() => setIsBulkImportOpen(false)}
+    {editingEmployee && (
+      <Modal title={`Edit ${editingEmployee.name}`} description="Change details and save. The account number stays hidden until you unlock it." size="lg" onClose={() => setEditingEmployee(null)}>
+        <EmployeeEditForm
+          key={editingEmployee.id}
+          id={editingEmployee.id}
+          onCancel={() => setEditingEmployee(null)}
+          onSaved={async () => { setEditingEmployee(null); await reloadEmployees(); }}
+        />
+      </Modal>
+    )}
+    {managing && canAddEmployee && (
+      <EmployeeDeletionDialog
+        employee={managing.employee}
+        initialAction={managing.action}
+        isOpen
+        onClose={() => setManaging(null)}
+        onSuccess={async () => { await reloadEmployees(); }}
       />
+    )}
+    {bulkDeleting && canAddEmployee && (
+      <BulkEmployeeDeleteDialog
+        employees={bulkDeleting}
+        currentUserId={user?.id}
+        onClose={() => setBulkDeleting(null)}
+        onDone={async () => {
+          setBulkDeleting(null);
+          setSelectedIds([]);
+          await reloadEmployees();
+        }}
+      />
+    )}
+    {isImportOpen && canAddEmployee && (
+      <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4" role="presentation">
+        <div className="my-6 w-full max-w-5xl rounded-2xl bg-white p-4 shadow-xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="import-employees-title">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 id="import-employees-title" className="text-xl font-bold text-slate-800">Import employees</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Add many employees from a CSV or Excel file. <strong>Required:</strong> Name, Email, Department, Role, Status. 
+                <strong>Optional:</strong> All other profile details including birthday. Records are validated before saving.
+              </p>
+            </div>
+            <button type="button" onClick={() => setIsImportOpen(false)} aria-label="Close import" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={18} /></button>
+          </div>
+          <ol className="mb-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-3">
+            <li className="alert alert-info"><strong>1. Template.</strong> Download the CSV or Excel template. Only Name, Email, Department, Role, and Status are required.</li>
+            <li className="alert alert-info"><strong>2. Upload and check.</strong> Validation errors, duplicate IDs and duplicate emails are shown per row.</li>
+            <li className="alert alert-info"><strong>3. Import.</strong> Only valid rows are saved. Invalid and duplicate rows are skipped and listed; fix them and import that file again. If no row is valid, the Import button stays off. Leave Employee ID blank for automatic assignment.</li>
+          </ol>
+          <div className="mb-4">
+            <JoiningDateSourceFields
+              mode="import"
+              value={importSource}
+              onChange={setImportSource}
+              showErrors={showImportSourceErrors}
+              testId="import-joining-source"
+              title="Source of the joining dates in this file"
+              note="Needed when any row has a joining date. The same source applies to every row that has one, and is recorded with each new employee. Leave it empty if the file has no joining dates."
+            />
+          </div>
+          <CsvImportPanel
+            title="Employee file"
+            description={`Required: Name, Email, Department, Role, Status ('Active', 'active', 'Not Active', or 'inactive'). Department must be one of: ${departmentList(departmentChoices)}. Optional: Birthday and all other profile fields. Keep the header row. Excel date cells are converted automatically.`}
+            columns={employeeImportColumns}
+            requiredHeaderGroups={employeeImportRequiredHeaders}
+            validateRow={checkImportRow}
+            columnLists={{ department: managedChoices }}
+            templateName="employee-import-template.csv"
+            excel
+            dateColumns={["dateOfBirth", "joiningDate", "lastWorkingDate"]}
+            sampleRow={{
+                        employeeId: "",
+                        name: "Example Employee",
+                        email: "example.employee@example.test",
+                        role: "Employee",
+                        department: firstDepartment,
+                        status: "Active",
+                        countryOfEmployment: "Sri Lanka",
+                        countryCode: "LK",
+                        address: "123 Example Street",
+                        city: "Colombo",
+                        country: "Sri Lanka",
+                        postalCode: "00100",
+                        pinCode: "",
+                        phone: "+94 77 123 4567",
+                        personalEmail: "example.personal@example.test",
+                        dateOfBirth: "",
+                        nationalId: "",
+                        bankName: "People's Bank",
+                        otherBankName: "",
+                        accountHolderName: "Example Employee",
+                        accountNumber: "1234567890",
+                        bankBranch: "Colombo",
+                        bankCode: "",
+                        bankBranchCode: "",
+                        micrCode: "",
+                        ifscCode: "",
+                        joiningDate: "2026-01-01",
+                        lastWorkingDate: "",
+                        assignedTeamLead: "Not assigned",
+                        title: "",
+                        designation: "Coordinator",
+                      }}
+            onPreview={previewEmployeeContent}
+            onImport={importEmployeeContent}
+          />
+        </div>
+      </div>
     )}
     </>
   );

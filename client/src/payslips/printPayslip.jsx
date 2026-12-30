@@ -23,8 +23,6 @@ export const printPayslip = (payslip, letterhead) => {
       @media print {
         body { background: #ffffff; }
         .ps-page { margin: 0; max-width: none; box-shadow: none; }
-        .ps-sheet { padding: 0; }
-        .ps-employee, .ps-gross td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       }
       ${PAYSLIP_CSS}
     </style>

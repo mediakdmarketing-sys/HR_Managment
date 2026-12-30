@@ -1,11 +1,13 @@
 import { ImapFlow } from "imapflow";
 import { imapTlsOptions, scrubSecrets } from "../utils/mailSecurity.js";
+import { assertMailTargetAllowed } from "../utils/mailTarget.js";
 
 // Connects to an IMAP mailbox with an already-resolved configuration (see
 // resolveMailTestConfig), opens INBOX and reports its counts. TLS is mandatory (direct or
 // STARTTLS), protocol logging stays off and error messages are scrubbed so credentials
 // never reach logs or API responses.
 export const testImapConnection = async (config) => {
+  await assertMailTargetAllowed({ host: config.host, port: config.port, kind: "imap" });
   const credentials = [{ user: config.user, password: config.password }];
   const client = new ImapFlow({
     host: config.host,

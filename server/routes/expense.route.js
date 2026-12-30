@@ -7,9 +7,10 @@ import {
   listTransactions,
   updateTransaction,
 } from "../controllers/expense.controller.js";
+import requirePermission from "../middleware/permissionMiddleware.js";
 
 const router = express.Router();
-router.use(authMiddleware, authorize("HR"));
+router.use(authMiddleware, authorize("HR"), requirePermission("payroll"));
 router.get("/", listTransactions);
 router.post("/", createTransaction);
 router.patch("/:id", updateTransaction);

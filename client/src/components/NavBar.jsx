@@ -7,7 +7,7 @@ const NavBar = ({ notifications = [] }) => {
   const unreadCount = notifications.filter((notification) => !notification.isRead).length;
 
   return (
-    <header className="fixed right-6 top-5 z-40 flex items-center justify-end gap-2 sm:right-8">
+    <header className="app-bg sticky top-0 z-30 -mx-6 flex items-center justify-end gap-2 bg-slate-100 px-6 py-3">
       <ThemeToggle />
       <button
         type="button"

@@ -18,4 +18,9 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  // Test configuration, scripts and tests run in Node, not the browser.
+  {
+    files: ['playwright*.config.js', 'scripts/**/*.{js,mjs}', 'test/**/*.js', 'tests/**/*.js', 'tests-emulator/**/*.js'],
+    languageOptions: { globals: { ...globals.node } },
+  },
 ])

@@ -123,6 +123,18 @@ test("every mailbox connection requires TLS with certificate verification", () =
   assert.deepEqual(smtpTlsOptions({ secure: false }), { secure: false, requireTLS: true, tls: { minVersion: "TLSv1.2", rejectUnauthorized: true } });
 });
 
+test("the standard IMAP ports decide the TLS mode, so a wrong SSL/TLS tick cannot leave a mailbox waiting", () => {
+  const policy = { minVersion: "TLSv1.2", rejectUnauthorized: true };
+  // 993 is SSL/TLS from the first byte; a server on it stays silent for a STARTTLS client.
+  assert.deepEqual(imapTlsOptions({ port: 993, secure: false }), { secure: true, tls: policy });
+  assert.deepEqual(imapTlsOptions({ port: "993", secure: false }), { secure: true, tls: policy });
+  // 143 is plain-then-STARTTLS; a TLS-first client would never get through. Still encrypted.
+  assert.deepEqual(imapTlsOptions({ port: 143, secure: true }), { secure: false, doSTARTTLS: true, tls: policy });
+  // Any other port follows the saved setting.
+  assert.equal(imapTlsOptions({ port: 1993, secure: true }).secure, true);
+  assert.equal(imapTlsOptions({ port: 1993, secure: false }).secure, false);
+});
+
 test("a caller-supplied password is used as-is for any host and never mixed with the saved one", () => {
   const result = resolveMailTestConfig({
     requested: { host: "other.example", user: "me@other.example", password: "Caller-Own-Pass" },

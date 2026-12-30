@@ -4,6 +4,7 @@ import "react-day-picker/style.css";
 import { isSameDay, subMonths } from "date-fns";
 import { CalendarDays, ChevronDown } from "lucide-react";
 import { DATE_PRESETS, formatRange } from "../utils/dateRanges";
+import { userNow } from "../utils/userTime.js";
 
 const sameRange = (a, b) =>
   (!a?.from && !b?.from) ||
@@ -85,7 +86,7 @@ function DateRangePicker({ value, onChange }) {
               mode="range"
               selected={draft?.from ? draft : undefined}
               onSelect={(range) => setDraft(range || { from: undefined, to: undefined })}
-              defaultMonth={draft?.from || subMonths(new Date(), 1)}
+              defaultMonth={draft?.from || subMonths(userNow(), 1)}
               numberOfMonths={window.innerWidth >= 768 ? 2 : 1}
               weekStartsOn={1}
             />

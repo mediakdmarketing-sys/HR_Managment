@@ -35,8 +35,9 @@ export const clearSession = async () => {
   localStorage.removeItem("user");
   localStorage.removeItem("sessionStartedAt");
   try {
-    // The HR assistant's conversation must not carry over to the next person who logs in.
-    sessionStorage.removeItem("hr-ai-chat");
+    // Nothing kept for this tab may carry over to the next person who logs in: the HR assistant's
+    // conversation, remembered filters, pages and drafts (QA S-4).
+    sessionStorage.clear();
   } catch {
     // Storage may be unavailable; nothing to clear then.
   }

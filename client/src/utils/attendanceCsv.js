@@ -74,14 +74,19 @@ const requireAnyHeader = (headerMap, names, message) => {
 };
 
 const parseMonthlySummary = (rows, headerMap, headers) => {
-  requireAnyHeader(headerMap, ["employeeId", "employeeCode", "email", "employeeEmail"], "Monthly CSV must contain an Employee ID or email column.");
+  // New simplified 9-column format
+  requireAnyHeader(headerMap, ["employee", "employeeName", "name"], "Monthly CSV must contain an Employee column.");
+  requireAnyHeader(headerMap, ["email", "employeeEmail"], "Monthly CSV must contain an Email column.");
+  
   for (const header of [
-    "Month", "Days Present", "Total Hours", "Worked", "Break", "Idle", "Flagged Days",
-    "Full Days", "Half Days", "Other Days", "Other Hours", "Base Pay (USD)",
-    "Bonus (USD)", "Net Pay (USD)", "Days Without Rate", "Synced",
+    "Department", "Month", "Days Present", "Total Hours",
+    "Full Days", "Half Days", "Other Hours",
   ]) {
-    if (!headerMap.has(normaliseHeader(header))) throw new Error(`Monthly CSV must contain the "${header}" column.`);
+    if (!headerMap.has(normaliseHeader(header))) {
+      throw new Error(`Monthly CSV must contain the "${header}" column.`);
+    }
   }
+  
   const expectedColumnCount = headers.length;
   return rows.map(({ values, line }) => ({
     recordType: "monthlySummary",
@@ -90,31 +95,20 @@ const parseMonthlySummary = (rows, headerMap, headers) => {
       values.length === expectedColumnCount
         ? undefined
         : `Expected ${expectedColumnCount} columns but found ${values.length}.`,
-    employeeId: getValue(values, headerMap, ["employeeId", "employeeCode"]),
+    employeeId: getValue(values, headerMap, ["employeeId", "employeeCode"]), // Optional
     email: getValue(values, headerMap, ["email", "employeeEmail"]),
     name: getValue(values, headerMap, ["employee", "employeeName", "name"]),
     department: getValue(values, headerMap, ["department"]),
     month: getValue(values, headerMap, ["month"]),
     daysPresent: getValue(values, headerMap, ["daysPresent"]),
     totalHoursSource: getValue(values, headerMap, ["totalHours"]),
-    worked: getValue(values, headerMap, ["worked"]),
-    breakSource: getValue(values, headerMap, ["break"]),
-    idle: getValue(values, headerMap, ["idle"]),
-    flaggedDays: getValue(values, headerMap, ["flaggedDays"]),
     fullDays: getValue(values, headerMap, ["fullDays"]),
     halfDays: getValue(values, headerMap, ["halfDays"]),
-    otherDays: getValue(values, headerMap, ["otherDays"]),
     otherHoursSource: getValue(values, headerMap, ["otherHours"]),
-    basePayUsd: getValue(values, headerMap, ["basePayUsd"]),
-    bonusUsd: getValue(values, headerMap, ["bonusUsd"]),
-    netPayUsd: getValue(values, headerMap, ["netPayUsd"]),
-    daysWithoutRate: getValue(values, headerMap, ["daysWithoutRate"]),
-    synced: getValue(values, headerMap, ["synced"]),
   }));
 };
 
 const parseDetailedDaily = (rows, headerMap, headers) => {
-  requireAnyHeader(headerMap, ["employeeId", "employeeCode", "email", "employeeEmail"], "Daily CSV must contain an Employee ID or email column.");
   for (const header of ["date", "day", "clockIn", "clockOut", "status", "leave", "hours", "break", "productive"]) {
     if (!headerMap.has(normaliseHeader(header))) throw new Error(`Daily CSV must contain the "${header}" column.`);
   }

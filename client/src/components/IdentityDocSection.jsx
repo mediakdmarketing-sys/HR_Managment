@@ -6,9 +6,9 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   ShieldCheck, Plus, Eye, EyeOff, Download, Trash2,
-  CheckCircle, XCircle, Clock, Upload, X
+  CheckCircle, XCircle, Clock, X
 } from "lucide-react";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
 import {
   getIdentityDocs,
   addIdentityDoc,
@@ -18,6 +18,12 @@ import {
   deleteIdentityDoc,
 } from "../api/identityDocApi";
 import PasswordConfirmDialog from "./PasswordConfirmDialog";
+import { isReauthRequired } from "../utils/reauth";
+import PagedList from "./ui/PagedList";
+import { useDiscardGuard } from "./ui/useDiscardGuard";
+import { Loading } from "./ui/Loader";
+import { confirmAction } from "../utils/confirm";
+import { formatDate } from "../utils/userTime.js";
 
 const DOC_TYPES = {
   IN: { label: "Aadhaar Card", code: "IN", placeholder: "12-digit Aadhaar number" },
@@ -61,13 +67,18 @@ function DocCard({ doc, employeeId, onRefresh }) {
 
   useEffect(() => () => { if (timer) clearTimeout(timer); }, [timer]);
 
+  const [confirmingDownload, setConfirmingDownload] = useState(false);
+
   const handleDownload = async () => {
     setDownloading(true);
     try {
       const res = await getIdentityDocDownloadUrl(employeeId, doc.id);
-      window.open(res.data.data.url, "_blank");
+      window.open(res.data.data.url, "_blank", "noopener");
+      setConfirmingDownload(false);
     } catch (err) {
-      toast.error("Failed to get download link.", { theme: "dark" });
+      // The server asks for the password again before an identity scan is opened.
+      if (isReauthRequired(err)) setConfirmingDownload(true);
+      else toast.error("Failed to get download link.", { theme: "dark" });
     } finally {
       setDownloading(false);
     }
@@ -84,7 +95,7 @@ function DocCard({ doc, employeeId, onRefresh }) {
   };
 
   const handleDelete = async () => {
-    if (!confirm("Delete this identity document?")) return;
+    if (!(await confirmAction("The document is removed from this employee's record.", { title: "Delete this identity document?", confirmLabel: "Delete", tone: "danger" }))) return;
     try {
       await deleteIdentityDoc(employeeId, doc.id);
       toast.success("Identity document deleted.", { theme: "dark" });
@@ -151,8 +162,16 @@ function DocCard({ doc, employeeId, onRefresh }) {
       </div>
 
       <p className="mt-2 text-xs text-slate-400">
-        Added by {doc.uploadedBy} · {new Date(doc.uploadedAt).toLocaleDateString()}
+        Added by {doc.uploadedBy} · {formatDate(doc.uploadedAt)}
       </p>
+
+      {confirmingDownload && (
+        <PasswordConfirmDialog
+          description="Re-enter your password to open the identity document."
+          onClose={() => setConfirmingDownload(false)}
+          onConfirmed={handleDownload}
+        />
+      )}
 
       {/* Password confirm dialog for reveal */}
       {revealing && (
@@ -173,6 +192,7 @@ function AddDocModal({ employeeId, countryCode, onAdded, onClose }) {
   });
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const { mayDiscard, panelProps } = useDiscardGuard(true);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -209,10 +229,10 @@ function AddDocModal({ employeeId, countryCode, onAdded, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200">
+      <div {...panelProps} role="dialog" aria-modal="true" aria-label="Add identity document" className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
           <h3 className="text-lg font-bold text-slate-800">Add Identity Document</h3>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:text-slate-600">
+          <button type="button" aria-label="Close" onClick={async () => { if (await mayDiscard()) onClose(); }} className="rounded-lg p-1 text-slate-400 hover:text-slate-600">
             <X size={20} />
           </button>
         </div>
@@ -256,7 +276,7 @@ function AddDocModal({ employeeId, countryCode, onAdded, onClose }) {
               className="rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50 transition">
               {saving ? "Saving..." : "Save Identity Doc"}
             </button>
-            <button type="button" onClick={onClose}
+            <button type="button" data-dismiss onClick={onClose}
               className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">
               Cancel
             </button>
@@ -272,17 +292,10 @@ export default function IdentityDocSection({ employeeId, countryCode }) {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await getIdentityDocs(employeeId);
-      setDocs(res.data?.data || []);
-    } catch (err) {
-      toast.error("Failed to load identity documents.", { theme: "dark" });
-    } finally {
-      setLoading(false);
-    }
-  }, [employeeId]);
+  const load = useCallback(() => getIdentityDocs(employeeId)
+    .then((response) => setDocs(response.data?.data || []))
+    .catch(() => toast.error("Failed to load identity documents.", { theme: "dark" }))
+    .finally(() => setLoading(false)), [employeeId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -308,7 +321,7 @@ export default function IdentityDocSection({ employeeId, countryCode }) {
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-500">Loading...</p>
+        <Loading variant="rows" rows={2} label="Loading identity documents..." />
       ) : docs.length === 0 ? (
         <div className="rounded-2xl bg-slate-50 py-8 text-center">
           <ShieldCheck className="mx-auto text-slate-300 mb-3" size={36} />
@@ -320,9 +333,9 @@ export default function IdentityDocSection({ employeeId, countryCode }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {docs.map((doc) => (
+          <PagedList items={docs} noun="documents">{(shown) => shown.map((doc) => (
             <DocCard key={doc.id} doc={doc} employeeId={employeeId} onRefresh={load} />
-          ))}
+          ))}</PagedList>
         </div>
       )}
 

@@ -1,3 +1,5 @@
+import { redactForAi } from "./aiPrivacy.js";
+
 export const buildRecruitmentScreeningMessages = ({ jobRole, resumeText }) => [
   {
     role: "system",
@@ -11,7 +13,7 @@ export const buildRecruitmentScreeningMessages = ({ jobRole, resumeText }) => [
     role: "user",
     content: JSON.stringify({
       jobRole: jobRole.trim() || "the open position",
-      resumeText,
+      resumeText: redactForAi(resumeText),
     }),
   },
 ];

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Loading } from "../components/ui/Loader";
+import PageHeader from "../components/ui/PageHeader";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -10,10 +12,13 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
 import { format as formatDateKey } from "date-fns";
 import UserLayout from "../layouts/UserLayout";
+import BackButton from "../components/ui/BackButton";
 import DateRangePicker from "../components/DateRangePicker";
+import Pagination from "../components/ui/Pagination";
+import { usePagination } from "../utils/usePagination";
 import { DATE_PRESETS, formatRange } from "../utils/dateRanges";
 import {
   createTransaction,
@@ -21,6 +26,9 @@ import {
   getTransactions,
   updateTransaction,
 } from "../api/expenseApi";
+import { confirmAction } from "../utils/confirm";
+import { userToday } from "../utils/userTime.js";
+import LoadError from "../components/ui/LoadError";
 
 const CURRENCIES = ["LKR", "USD"];
 const CURRENCY_KEY = "expenseCurrency";
@@ -28,7 +36,7 @@ const CURRENCY_KEY = "expenseCurrency";
 const inputClassName =
   "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
 
-const todayKey = () => formatDateKey(new Date(), "yyyy-MM-dd");
+const todayKey = () => userToday();
 
 const formatDate = (value) =>
   new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(
@@ -157,7 +165,8 @@ const TransactionForm = ({ type, initial, onCancel, onSubmit }) => {
   );
 };
 
-const TransactionPanel = ({ type, entries, total, format, isLoading, onCreate, onUpdate, onDelete }) => {
+const TransactionPanel = ({ type, entries, period, total, format, isLoading, failed, onCreate, onUpdate, onDelete }) => {
+  const pagination = usePagination(entries, { resetKey: period, storageKey: `expenses.${type}` });
   const config = PANEL[type];
   const Icon = config.icon;
   const [isAdding, setIsAdding] = useState(false);
@@ -165,7 +174,7 @@ const TransactionPanel = ({ type, entries, total, format, isLoading, onCreate, o
   const [deletingId, setDeletingId] = useState(null);
 
   const remove = async (entry) => {
-    if (deletingId || !window.confirm(`Delete "${entry.name}"?`)) return;
+    if (deletingId || !(await confirmAction("The expense entry is removed.", { title: `Delete "${entry.name}"?`, confirmLabel: "Delete", tone: "danger" }))) return;
     setDeletingId(entry.id);
     try {
       await onDelete(entry);
@@ -209,15 +218,15 @@ const TransactionPanel = ({ type, entries, total, format, isLoading, onCreate, o
             type={type}
             onCancel={() => setIsAdding(false)}
             onSubmit={async (data) => {
-              if (await onCreate(data)) setIsAdding(false);
+              if (await onCreate(data)) { setIsAdding(false); pagination.setPage(1); }
             }}
           />
         )}
 
         {isLoading ? (
-          <div className="grid place-content-center py-10">
-            <Loader2 className="animate-spin text-slate-400" size={22} />
-          </div>
+          <Loading variant="centre" label="Loading entries..." />
+        ) : failed && entries.length === 0 && !isAdding ? (
+          <p className="rounded-xl bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">{config.title} could not be loaded.</p>
         ) : entries.length === 0 && !isAdding ? (
           <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center">
             <Icon className="text-slate-400" size={26} />
@@ -226,7 +235,7 @@ const TransactionPanel = ({ type, entries, total, format, isLoading, onCreate, o
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {entries.map((entry) =>
+            {pagination.pageItems.map((entry) =>
               editingId === entry.id ? (
                 <li key={entry.id} className="py-3">
                   <TransactionForm
@@ -282,6 +291,7 @@ const TransactionPanel = ({ type, entries, total, format, isLoading, onCreate, o
             )}
           </ul>
         )}
+        {!isLoading && <Pagination pagination={pagination} noun="entries" className="!px-0 !pb-0" />}
       </div>
     </section>
   );
@@ -291,6 +301,12 @@ function ExpenseTracker() {
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const retryLoad = () => {
+    setIsLoading(true);
+    setLoadError("");
+    setAttempt((count) => count + 1);
+  };
   // Defaults to the current month; "All time" is one of the presets.
   const [range, setRange] = useState(() => DATE_PRESETS[0][1]());
   const [currency, setCurrency] = useState(readCurrency);
@@ -310,7 +326,7 @@ function ExpenseTracker() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   const format = useMemo(() => {
     const formatter = new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2 });
@@ -380,18 +396,8 @@ function ExpenseTracker() {
   return (
     <UserLayout>
       <div className="space-y-6">
-        <section className="relative overflow-hidden rounded-3xl bg-linear-to-br from-slate-900 via-slate-800 to-teal-700 p-6 text-white shadow-lg sm:p-8">
-          <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-teal-400/20 blur-3xl" aria-hidden="true" />
-          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-sm font-medium text-teal-200">HR operations</p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Expense Tracker</h1>
-              <p className="mt-2 max-w-xl text-slate-300">
-                Record income and expenses and keep an eye on the net balance.
-              </p>
-            </div>
-          </div>
-        </section>
+        <BackButton />
+        <PageHeader title="Expense Tracker" description="Record income and expenses and keep an eye on the net balance." />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -412,7 +418,7 @@ function ExpenseTracker() {
           </label>
         </div>
 
-        {loadError && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadError}</p>}
+        {loadError && <LoadError message={loadError} onRetry={retryLoad} />}
 
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70 ">
@@ -423,13 +429,13 @@ function ExpenseTracker() {
               </div>
             </div>
             <p className={`mt-3 text-3xl font-bold tracking-tight tabular-nums ${net > 0 ? "text-emerald-700" : net < 0 ? "text-red-700" : "text-slate-800"}`}>
-              {isLoading ? "…" : `${net < 0 ? "−" : ""}${format(Math.abs(net))}`}
+              {isLoading ? "…" : loadError ? "—" : `${net < 0 ? "−" : ""}${format(Math.abs(net))}`}
             </p>
             <p className="mt-1 text-xs text-slate-500">Total income − total expenses</p>
             <div className="mt-4">
               <div className="flex justify-between text-xs text-slate-500">
                 <span>Spent of income</span>
-                <span className="font-semibold text-slate-700">{spentRatio}%</span>
+                <span className="font-semibold text-slate-700">{isLoading || loadError ? "—" : `${spentRatio}%`}</span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div
@@ -448,10 +454,10 @@ function ExpenseTracker() {
               </div>
             </div>
             <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-slate-800">
-              {isLoading ? "…" : format(totalIncome)}
+              {isLoading ? "…" : loadError ? "—" : format(totalIncome)}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {incomes.length} income entr{incomes.length === 1 ? "y" : "ies"}
+              {isLoading || loadError ? "Entries not loaded" : `${incomes.length} income entr${incomes.length === 1 ? "y" : "ies"}`}
             </p>
           </div>
 
@@ -463,10 +469,10 @@ function ExpenseTracker() {
               </div>
             </div>
             <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-slate-800">
-              {isLoading ? "…" : format(totalExpense)}
+              {isLoading ? "…" : loadError ? "—" : format(totalExpense)}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {expenses.length} expense entr{expenses.length === 1 ? "y" : "ies"}
+              {isLoading || loadError ? "Entries not loaded" : `${expenses.length} expense entr${expenses.length === 1 ? "y" : "ies"}`}
             </p>
           </div>
         </div>
@@ -474,20 +480,24 @@ function ExpenseTracker() {
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <TransactionPanel
             type="income"
+            period={formatRange(range)}
             entries={sortByDate(incomes)}
             total={totalIncome}
             format={format}
             isLoading={isLoading}
+            failed={Boolean(loadError)}
             onCreate={create}
             onUpdate={update}
             onDelete={remove}
           />
           <TransactionPanel
             type="expense"
+            period={formatRange(range)}
             entries={sortByDate(expenses)}
             total={totalExpense}
             format={format}
             isLoading={isLoading}
+            failed={Boolean(loadError)}
             onCreate={create}
             onUpdate={update}
             onDelete={remove}

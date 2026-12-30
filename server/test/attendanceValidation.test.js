@@ -66,7 +66,7 @@ test("validates detailed daily attendance clocks and preserves source hour text"
     day: "Fri",
     clockIn: "08:30 AM",
     clockOut: "17:00",
-    attendanceStatus: "Full day",
+    attendanceStatus: "Present",
     leave: "",
     hoursSource: "10.32",
     breakSource: "1",
@@ -82,7 +82,7 @@ test("validates detailed daily attendance clocks and preserves source hour text"
   );
   assert.match(
     validateAttendanceRecord({ ...record, day: "Tuesdayish" }).error,
-    /weekday name/,
+    /Day must match the date/,
   );
 });
 
@@ -94,36 +94,28 @@ test("validates monthly summaries independently and keeps time source values unc
     name: "Jane",
     department: "HR",
     month: "2026-11",
-    daysPresent: "5",
-    totalHoursSource: "37.15",
-    worked: "37h 8m",
-    breakSource: "4h 1m",
-    idle: "0s",
-    flaggedDays: "3",
-    fullDays: "0",
-    halfDays: "0",
-    otherDays: "0",
-    otherHoursSource: "0",
-    basePayUsd: "0",
-    bonusUsd: "0",
-    netPayUsd: "0",
-    daysWithoutRate: "0",
-    synced: "false",
+    daysPresent: "14",
+    totalHoursSource: "165.97",
+    fullDays: "7",
+    halfDays: "6",
+    otherHoursSource: "4.38",
   };
   const result = validateAttendanceRecord(record);
   assert.equal(result.error, undefined);
-  assert.equal(result.value.totalHoursSource, "37.15");
-  assert.equal(result.value.synced, false);
+  assert.equal(result.value.totalHoursSource, "165.97");
+  assert.equal(result.value.otherHoursSource, "4.38");
+  assert.equal(result.value.fullDays, 7);
+  assert.equal(result.value.halfDays, 6);
   assert.match(
     validateAttendanceRecord({ ...record, month: "November 2026" }).error,
     /YYYY-MM/,
   );
   assert.match(
-    validateAttendanceRecord({ ...record, worked: "37.15" }).error,
-    /duration format/,
+    validateAttendanceRecord({ ...record, totalHoursSource: "invalid" }).error,
+    /non-negative numeric value/,
   );
   assert.match(
-    validateAttendanceRecord({ ...record, synced: "pending" }).error,
-    /true or false/,
+    validateAttendanceRecord({ ...record, fullDays: "30.5" }).error,
+    /whole number/,
   );
 });

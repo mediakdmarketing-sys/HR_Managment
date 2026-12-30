@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
@@ -14,4 +14,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 export const firebaseAuth = getAuth(app);
+
+// Testing only: set VITE_FIREBASE_AUTH_EMULATOR_HOST (for example "127.0.0.1:9099") to sign in against the
+// local Firebase Authentication emulator instead of the real service. Not set in any real build.
+const authEmulatorHost = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST;
+if (authEmulatorHost) connectAuthEmulator(firebaseAuth, `http://${authEmulatorHost}`, { disableWarnings: true });
 export const firebaseStorage = getStorage(app);

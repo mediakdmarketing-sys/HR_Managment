@@ -22,16 +22,22 @@ import {
   testSmtpConnection,
   triggerEmailSync,
 } from "../api/recruitmentApi";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
 import { encryptionKeyWarning, isPasswordUsable, passwordWarning } from "../utils/mailCredentialStatus";
+import { isPollingStale, POLLING_STALE_NOTE } from "../utils/syncStatus";
+import { Loading } from "./ui/Loader";
+import SendingAccounts from "./SendingAccounts";
+import { formatDateTime } from "../utils/userTime.js";
 
-const RecruitmentEmailSettings = () => {
+const RecruitmentEmailSettings = ({ onSaved }) => {
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingImap, setTestingImap] = useState(false);
   const [testingSmtp, setTestingSmtp] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  // Increased after a save so the sending accounts list reads the main mailbox again.
+  const [savedCount, setSavedCount] = useState(0);
 
   const [showImapPassword, setShowImapPassword] = useState(false);
   const [showSmtpPassword, setShowSmtpPassword] = useState(false);
@@ -65,9 +71,9 @@ const RecruitmentEmailSettings = () => {
     },
   });
 
-  const loadData = async () => {
+  // Everything is stored after the requests answer; loadData() also shows the spinner again.
+  const fetchData = async () => {
     try {
-      setLoading(true);
       const [statusRes, settingsRes] = await Promise.allSettled([
         getEmailSyncStatus(),
         getRecruitmentEmailSettings(),
@@ -115,8 +121,14 @@ const RecruitmentEmailSettings = () => {
     }
   };
 
+  const loadData = () => {
+    setLoading(true);
+    return fetchData();
+  };
+
   useEffect(() => {
-    loadData();
+    // Started after the first paint; the loading message is already showing.
+    Promise.resolve().then(fetchData);
     const interval = setInterval(async () => {
       try {
         const res = await getEmailSyncStatus();
@@ -185,6 +197,8 @@ const RecruitmentEmailSettings = () => {
       const response = await saveRecruitmentEmailSettings(settings);
       const saved = response.data?.data || response.data;
       toast.success("Recruitment email settings saved securely!");
+      setSavedCount((count) => count + 1);
+      onSaved?.();
 
       // Reflect what the server actually stored (it verifies the saved passwords decrypt).
       setSettings((prev) => ({
@@ -227,7 +241,7 @@ const RecruitmentEmailSettings = () => {
 
   const formatDate = (dateString) => {
     if (!dateString) return "Never";
-    return new Date(dateString).toLocaleString();
+    return formatDateTime(dateString);
   };
 
   const getStatusIcon = () => {
@@ -256,9 +270,8 @@ const RecruitmentEmailSettings = () => {
     return (
       <div className="p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200/70">
         <div className="flex items-center gap-3">
-          <Clock className="w-5 h-5 text-teal-600 animate-pulse" />
           <span className="text-sm font-medium text-slate-600 dark:text-gray-300">
-            Loading recruitment email settings and mailbox status...
+            <Loading label="Loading recruitment email settings and mailbox status..." />
           </span>
         </div>
       </div>
@@ -322,6 +335,9 @@ const RecruitmentEmailSettings = () => {
             <span className="font-medium text-slate-700 dark:text-gray-200">
               {formatDate(status?.lastSyncCompletedAt)}
             </span>
+            <span className="block text-[11px] text-slate-400" data-testid="last-successful-sync">
+              Last successful: {status?.lastSuccessfulSyncAt ? formatDate(status.lastSuccessfulSyncAt) : "never"}
+            </span>
           </div>
 
           <div>
@@ -331,23 +347,51 @@ const RecruitmentEmailSettings = () => {
             </span>
           </div>
 
-          <div>
-            <span className="block text-xs text-slate-400 font-medium">Sync Errors</span>
-            <span className={`font-semibold ${status?.errorCount ? "text-red-600" : "text-slate-600 dark:text-gray-300"}`}>
-              {status?.errorCount || 0}
+          <div data-testid="sync-errors">
+            <span className="block text-xs text-slate-400 font-medium">Sync errors (last 24 hours)</span>
+            <span className={`font-semibold ${status?.errorsLast24h ? "text-red-600" : "text-slate-600 dark:text-gray-300"}`}>
+              {status?.errorsLast24h ?? "—"}
+            </span>
+            <span className="block text-[11px] text-slate-400">
+              {status?.errorCount || 0} recorded in all (history){status?.errorCountSince ? ` since ${formatDate(status.errorCountSince)}` : " since tracking began"}
             </span>
           </div>
         </div>
 
+        {isPollingStale(status) && (
+          <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800" data-testid="polling-stale">{POLLING_STALE_NOTE}</p>
+        )}
+        <details className="mt-3 text-xs text-slate-600 dark:text-gray-300" data-testid="intake-rules">
+          <summary className="cursor-pointer font-semibold">How incoming mail is handled</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>The first time a mailbox is checked, the mail already in it is stored as history ("Earlier message"). No acknowledgement is sent for it.</li>
+            <li>A second email from the same candidate for the same job is added to their existing application. It does not send a new acknowledgement.</li>
+            <li>An acknowledgement that fails is not retried by itself. Open the sent mail, check the reason, and send it again from there.</li>
+          </ul>
+        </details>
         {status?.lastError && (
           <div className="mt-4 p-3.5 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
             <XCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
             <span><strong>Last Sync Error:</strong> {status.lastError}</span>
           </div>
         )}
+        {status?.recentErrors?.length > 0 && (
+          <details className="mt-3 text-xs text-slate-600 dark:text-gray-300" data-testid="recent-sync-errors">
+            <summary className="cursor-pointer font-semibold">Recent sync errors ({status.recentErrors.length})</summary>
+            <ul className="mt-2 space-y-1">
+              {status.recentErrors.map((entry) => (
+                <li key={`${entry.at}-${entry.detail}`} className="rounded-lg bg-slate-50 dark:bg-gray-800 px-3 py-1.5">
+                  <span className="font-medium">{formatDate(entry.at)}</span> · {entry.count} error{entry.count === 1 ? "" : "s"} · {entry.detail}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
 
       {/* Main Settings Form */}
+      <SendingAccounts refreshKey={savedCount} />
+
       <form onSubmit={handleSave} className="space-y-6">
         {/* Official Company Recruitment Email Section */}
         <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200/70">
@@ -489,6 +533,7 @@ const RecruitmentEmailSettings = () => {
                 <button
                   type="button"
                   onClick={() => setShowImapPassword(!showImapPassword)}
+                  aria-label={showImapPassword ? "Hide IMAP password" : "Show IMAP password"}
                   className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
                 >
                   {showImapPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -625,6 +670,7 @@ const RecruitmentEmailSettings = () => {
                 <button
                   type="button"
                   onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                  aria-label={showSmtpPassword ? "Hide SMTP password" : "Show SMTP password"}
                   className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
                 >
                   {showSmtpPassword ? <EyeOff size={16} /> : <Eye size={16} />}

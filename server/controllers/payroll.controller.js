@@ -1,30 +1,26 @@
 import * as payrollService from "../services/payrollService.js";
 import { isRecentlyAuthenticated } from "../utils/employeeDirectory.js";
+import { hasRecentPasswordProof } from "../utils/passwordProof.js";
+import { currentOfficialMonth } from "../utils/payrollPeriod.js";
 
 const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-// Counts are entered by HR each month; rates and the increment are editable too.
+// Pay is for hours worked. The full-day rate and increment come from the employee's salary configuration,
+// never from this request. The payable hours come from attendance unless HR types a different figure.
 const parseEntry = (body) => {
   const entry = {};
   const fields = {
-    fullDays: ["Full days", 31],
-    halfDays: ["Half days", 31],
-    laggingHours: ["Lagging hours", 744],
-    fullDayRate: ["Full day rate", 10_000_000],
-    halfDayRate: ["Half day rate", 10_000_000],
-    laggingHourRate: ["Lagging hour rate", 10_000_000],
-    increment: ["Increment", 10_000_000],
+    bonus: ["Bonus", 10_000_000],
+    payableHours: ["Payable hours", 279],
   };
   for (const [key, [label, max]] of Object.entries(fields)) {
-    const value = Number(body[key] ?? 0);
+    if (body[key] === undefined || body[key] === null || body[key] === "") continue;
+    const value = Number(body[key]);
     if (!Number.isFinite(value) || value < 0) return { error: `${label} must be zero or more` };
     if (value > max) return { error: `${label} is too large` };
     entry[key] = Math.round(value * 100) / 100;
   }
-  if (!Number.isInteger(entry.fullDays) || !Number.isInteger(entry.halfDays)) {
-    return { error: "Full days and half days must be whole numbers" };
-  }
-  if (entry.fullDays + entry.halfDays > 31) return { error: "Full and half days together cannot exceed 31" };
+  entry.bonus ??= 0;
   if (body.workbookEnabled === true || body.workbookEnabled === "true") {
     const workbookFields = [
       ["basicSalary", "Basic salary", 10_000_000],
@@ -62,7 +58,8 @@ const parseEntry = (body) => {
   return { value: entry };
 };
 
-const currentPeriod = () => new Date().toISOString().slice(0, 7);
+// The payroll month New York is in now (the official calendar), not the UTC month.
+const currentPeriod = () => currentOfficialMonth();
 
 export const listPayroll = async (req, res) => {
   try {
@@ -70,7 +67,7 @@ export const listPayroll = async (req, res) => {
     if (!PERIOD_PATTERN.test(period)) {
       return res.status(400).json({ success: false, message: "Period must be YYYY-MM" });
     }
-    const employees = await payrollService.listPayroll(period);
+    const employees = await payrollService.listPayroll(period, { includeSalary: req.user?.role === "HR" });
     return res.json({ success: true, data: { period, employees } });
   } catch (error) {
     const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
@@ -89,7 +86,15 @@ export const saveRecord = async (req, res) => {
     }
     const { value, error } = parseEntry(req.body);
     if (error) return res.status(400).json({ success: false, message: error });
-    const data = await payrollService.saveRecord(employeeId, period, value, req.user);
+    const { correctionReason, attendanceFingerprint, expectedUpdatedAt } = req.body;
+    // Nothing is saved from the app until HR says the attendance was checked.
+    const verification = req.body.verification ?? null;
+    const data = await payrollService.saveRecord(employeeId, period, value, req.user, {
+      correctionReason,
+      attendanceFingerprint,
+      expectedUpdatedAt,
+      verification,
+    });
     if (!data) return res.status(404).json({ success: false, message: "Employee not found" });
     return res.json({ success: true, data });
   } catch (error) {
@@ -98,6 +103,24 @@ export const saveRecord = async (req, res) => {
       success: false,
       message: statusCode === 500 ? "Could not save payroll record." : error.message,
     });
+  }
+};
+
+// Changing payroll figures needs the password again. Only a sign-in token Firebase issued after a real
+// password check counts (see hasRecentPasswordProof); nothing the browser says is believed.
+export const requireRecentPassword = (req, res, next) => (hasRecentPasswordProof(req.user)
+  ? next()
+  : res.status(403).json({ success: false, code: "REAUTH_REQUIRED", message: "Please confirm your password to change payroll." }));
+
+export const getHistory = async (req, res) => {
+  const { employeeId, period } = req.params;
+  if (!PERIOD_PATTERN.test(period)) return res.status(400).json({ success: false, message: "Period must be YYYY-MM" });
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ success: true, data: await payrollService.payrollHistory(employeeId, period) });
+  } catch (error) {
+    console.error("Payroll history could not be read.", error.message);
+    return res.status(500).json({ success: false, message: "Could not load the payroll history." });
   }
 };
 
@@ -155,6 +178,7 @@ export const getInternalBankExport = async (req, res) => {
       return res.status(400).json({ success: false, message: "Choose Sri Lanka or India." });
     }
     const rows = await payrollService.prepareBankExport({ period, countryCode });
+    const excluded = await payrollService.listUnexported(period);
     res.setHeader("Cache-Control", "no-store");
     return res.json({
       success: true,
@@ -165,6 +189,7 @@ export const getInternalBankExport = async (req, res) => {
         bankReady: false,
         label: "INTERNAL DRAFT — NOT BANK-READY",
         rows,
+        excluded,
       },
     });
   } catch (error) {
@@ -172,6 +197,22 @@ export const getInternalBankExport = async (req, res) => {
     return res.status(500).json({ success: false, message: "Could not prepare internal payroll export." });
   }
 };
+
+// Automatic payroll of a system month: the figures to review, saving them (with HR's corrections) and the two
+// stages of an approved-leave against recorded-work conflict.
+const answer = (work, status = 200) => async (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(status).json({ success: true, data: await work(req) });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message, ...(error.blockers ? { blockers: error.blockers } : {}) });
+    console.error("Automatic payroll request failed.", error.message);
+    return res.status(500).json({ success: false, message: "The payroll calculation could not be processed." });
+  }
+};
+export const getCalculation = answer((req) => payrollService.systemPayroll.view(req.params.employeeId, req.params.period));
+export const saveCalculation = answer((req) => payrollService.systemPayroll.save(req.params.employeeId, req.params.period, { ...req.body, verification: req.body?.verification ?? null }, req.user));
+export const decideLeaveConflict = answer((req) => payrollService.systemPayroll.decideLeaveConflict(req.params.employeeId, req.params.date, req.body || {}, req.user));
 
 // Base64 PDF of at most ~700 KB (payslips are far smaller; Firestore documents max out at 1 MB).
 const MAX_PDF_BASE64 = 950_000;
@@ -190,6 +231,20 @@ export const sharePayslip = async (req, res) => {
     if (!data) return res.status(404).json({ success: false, message: "Add this month's payroll first" });
     return res.status(201).json({ success: true, data });
   } catch (error) {
+    return res.status(Number.isInteger(error.statusCode) ? error.statusCode : 500).json({ success: false, message: error.message });
+  }
+};
+
+// Switches off the link sent for this month, for example when it went to the wrong number.
+export const revokePayslipShare = async (req, res) => {
+  try {
+    const { employeeId, period } = req.params;
+    if (!PERIOD_PATTERN.test(period)) {
+      return res.status(400).json({ success: false, message: "Period must be YYYY-MM" });
+    }
+    const revoked = await payrollService.revokePayslipShares(employeeId, period);
+    return res.json({ success: true, data: { revoked } });
+  } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -200,13 +255,14 @@ export const downloadSharedPayslip = async (req, res) => {
     const share = /^[A-Za-z0-9_-]{32}$/.test(req.params.token)
       ? await payrollService.getSharedPayslip(req.params.token)
       : null;
-    if (!share) return res.status(404).send("This payslip link is invalid or has expired. Please ask HR for a new one.");
+    if (!share) return res.status(404).type("text").send("This payslip link is invalid or has expired. Please ask HR for a new one.");
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="Payslip-${share.payslipNumber}-${share.period}.pdf"`);
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Robots-Tag", "noindex");
     return res.send(Buffer.from(share.pdf, "base64"));
   } catch (error) {
-    return res.status(500).send(error.message);
+    console.error("Shared payslip could not be read:", error.message);
+    return res.status(500).type("text").send("The payslip could not be opened. Please try again, or ask HR for a new link.");
   }
 };

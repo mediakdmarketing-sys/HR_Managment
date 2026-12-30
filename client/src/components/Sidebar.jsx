@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -7,12 +7,12 @@ import {
   LogOut,
   Menu,
   X,
-  SquareDashedKanban,
   Timer,
   FolderOutput,
   FileSignature,
   Wallet,
   CreditCard,
+  Banknote,
   IdCardLanyard,
   BriefcaseBusiness,
   SearchCheck,
@@ -22,16 +22,21 @@ import {
   Upload,
   ListChecks,
   Send,
+  SendHorizontal,
   Mail,
   Bell,
   Settings,
-} from "lucide-react";
+  PanelLeftClose,
+  ClipboardList,
+  PanelLeftOpen, ClipboardCheck, CircleHelp } from "lucide-react";
 
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { logoutUser } from "../api/authApi";
 import { clearSession, getUser } from "../utils/auth";
+import { toast } from "../utils/toast";
 import { useMyPhoto } from "../utils/profilePhoto";
 import Avatar from "./Avatar";
+import kdLogoMark from "../assets/kd-logo-mark.png";
 import {
   getRecruitmentGroupForPath,
   RECRUITMENT_NAVIGATION,
@@ -41,16 +46,26 @@ import {
 const HR_NAV_ITEMS = [
   ["/recruitment", BriefcaseBusiness, "Recruitment"],
   ["/employees", IdCardLanyard, "Employee Management"],
+  ["/work-reports", ClipboardList, "Monthly Work Reports"],
   ["/attendance", Timer, "Attendance & Work Hours"],
   ["/leave", FolderOutput, "Leave Management"],
+  ["/salary", Banknote, "Salary Terms"],
   ["/payslip", CreditCard, "Payroll & Payslips"],
   ["/templates", FileSignature, "Letter Templates"],
   ["/expenses", Wallet, "Expense Tracker"],
   ["/notifications", Bell, "Notifications"],
   ["/settings", Settings, "Settings"],
+  ["/help", CircleHelp, "Help"],
 ];
 
-const Sidebar = () => {
+// Matches Tailwind's `sm` breakpoint: below it the sidebar is a slide-out drawer and the
+// collapsed (icons-only) mode does not apply.
+const DESKTOP_QUERY = "(min-width: 640px)";
+const isDesktop = () =>
+  typeof window !== "undefined" && window.matchMedia?.(DESKTOP_QUERY).matches;
+
+// `collapsed` only affects desktop widths; `onToggleCollapsed` flips it.
+const Sidebar = ({ collapsed = false, onToggleCollapsed }) => {
   const user = getUser();
 
   const location = useLocation();
@@ -80,11 +95,21 @@ const Sidebar = () => {
 
   const photo = useMyPhoto();
 
+  // Escape closes the mobile drawer.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
+
   const logout = async () => {
     try {
       await logoutUser();
-    } catch (error) {
-      console.log(error);
+    } catch {
+      toast.warn("Signed out on this device, but the server could not end the session. Sign in and sign out again to retry.", { theme: "dark" });
     } finally {
       await clearSession();
       setIsOpen(false);
@@ -97,8 +122,15 @@ const Sidebar = () => {
 
   const closeSidebar = () => setIsOpen(false);
 
+  // Text that disappears on desktop while collapsed; the drawer on mobile always shows it.
+  const labelClassName = collapsed ? "sm:sr-only" : "";
+  // Tooltip for icon-only links.
+  const collapsedTitle = (label) => (collapsed ? label : undefined);
+
   const linkClassName = (path) =>
-    `flex items-center gap-3 p-3 rounded-xl ${
+    `flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm transition-colors ${
+      collapsed ? "sm:justify-center" : ""
+    } ${
       location.pathname === path
         ? "bg-teal-50 text-teal-700"
         : ""
@@ -116,11 +148,28 @@ const Sidebar = () => {
     setGroupExpansion({ pathname: location.pathname, groups: next });
   };
 
+  const toggleRecruitment = () => {
+    // The sub-menu cannot fit an icon-only sidebar, so open the sidebar and the menu together.
+    if (collapsed && isDesktop()) {
+      onToggleCollapsed?.();
+      setRecruitmentExpansion({ pathname: location.pathname, expanded: true });
+      return;
+    }
+    setRecruitmentExpansion({
+      pathname: location.pathname,
+      expanded: !recruitmentExpanded,
+    });
+  };
+
   return (
     <>
       {/* Mobile Menu Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
+        aria-label="Open navigation menu"
+        aria-controls="app-sidebar"
+        aria-expanded={isOpen}
         className="sm:hidden fixed top-4 left-4 z-50 bg-white p-2 rounded-lg shadow-md"
       >
         <Menu size={24} />
@@ -129,18 +178,23 @@ const Sidebar = () => {
       {/* Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-40 sm:hidden"
+          className="fixed inset-0 bg-black/40 z-[45] sm:hidden"
           onClick={closeSidebar}
+          aria-hidden="true"
         />
       )}
 
       {/* Sidebar */}
-      <div
+      <aside
+        id="app-sidebar"
+        aria-label="Main navigation"
+        data-collapsed={collapsed ? "true" : "false"}
         className={`
           fixed inset-y-0 left-0 h-[100dvh]
           w-[min(16rem,calc(100vw-1rem))]
+          ${collapsed ? "sm:w-20" : "sm:w-64"}
           rounded-r-3xl p-2 bg-white shadow-lg z-50
-          transform transition-transform duration-300
+          transition-[transform,width] duration-300 ease-in-out motion-reduce:transition-none
           ${
             isOpen
               ? "translate-x-0"
@@ -150,19 +204,41 @@ const Sidebar = () => {
         `}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between p-4 sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-content-center rounded-2xl bg-linear-to-br from-slate-800 to-teal-600 shadow-lg shadow-teal-600/20">
-              <SquareDashedKanban className="text-white w-6 h-6" />
-            </div>
+        <div
+          className={`flex shrink-0 items-center justify-between p-4 sm:px-6 ${
+            collapsed ? "sm:flex-col sm:gap-2 sm:px-0 sm:py-1.5" : ""
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <img
+              src={kdLogoMark}
+              alt="KD Associates"
+              width="48"
+              height="48"
+              className="h-12 w-12 shrink-0 rounded-full object-contain shadow-md ring-1 ring-slate-200"
+            />
 
-            <h2 className="text-2xl font-bold text-slate-800">
+            <h2 className={`text-2xl font-bold text-slate-800 ${labelClassName}`}>
               HRMS
             </h2>
           </div>
 
           <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-controls="app-sidebar"
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden rounded-lg p-2 text-slate-500 transition hover:bg-teal-50 hover:text-teal-700 sm:inline-flex"
+          >
+            {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+          </button>
+
+          <button
+            type="button"
             onClick={closeSidebar}
+            aria-label="Close navigation menu"
             className="sm:hidden"
           >
             <X size={24} />
@@ -170,14 +246,19 @@ const Sidebar = () => {
         </div>
 
         {/* HR Navigation */}
-        <nav className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        <nav
+          className={`min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2 py-2 ${
+            collapsed ? "sm:px-2" : ""
+          }`}
+        >
           <Link
             to="/dashboard"
             onClick={closeSidebar}
+            title={collapsedTitle("Dashboard")}
             className={linkClassName("/dashboard")}
           >
-            <LayoutDashboard />
-            Dashboard
+            <LayoutDashboard className="h-5 w-5 shrink-0" />
+            <span className={labelClassName}>Dashboard</span>
           </Link>
 
           {user?.role === "HR" &&
@@ -186,25 +267,27 @@ const Sidebar = () => {
                 <button
                   type="button"
                   aria-expanded={recruitmentExpanded}
-                  onClick={() => setRecruitmentExpansion({
-                    pathname: location.pathname,
-                    expanded: !recruitmentExpanded,
-                  })}
-                  className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition ${
+                  onClick={toggleRecruitment}
+                  title={collapsedTitle(label)}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-sm transition ${
+                    collapsed ? "sm:justify-center" : ""
+                  } ${
                     location.pathname.startsWith("/recruitment")
                       ? "bg-teal-50 font-semibold text-teal-800"
                       : "text-slate-700"
                   } hover:bg-teal-50`}
                 >
-                  <Icon />
-                  <span className="flex-1">{label}</span>
-                  {recruitmentExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <span className={`flex-1 ${labelClassName}`}>{label}</span>
+                  <span className={labelClassName} aria-hidden="true">
+                    {recruitmentExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+                  </span>
                 </button>
 
                 {recruitmentExpanded && (
-                  <div className="ml-4 space-y-1 border-l border-slate-200 pl-3">
+                  <div className={`ml-4 space-y-1 border-l border-slate-200 pl-3 ${collapsed ? "sm:hidden" : ""}`}>
                     {RECRUITMENT_NAVIGATION.map((item) => {
-                      const GroupIcon = item.label === "Recruitment Overview"
+                      const GroupIcon = item.label === "Overview"
                         ? LayoutDashboard
                         : item.label === "Jobs"
                           ? BriefcaseBusiness
@@ -212,7 +295,9 @@ const Sidebar = () => {
                             ? IdCardLanyard
                             : item.label === "Applications"
                               ? ListChecks
-                              : item.label === "Interviews" || item.label === "Schedule Management"
+                              : item.label === "Assessments"
+                                ? ClipboardCheck
+                                : item.label === "Interviews" || item.label === "Schedule Management"
                                 ? CalendarDays
                                 : item.label === "Conversations / Messages" || item.label === "Conversations"
                                   ? MessageSquare
@@ -255,8 +340,10 @@ const Sidebar = () => {
                                       child.page === "ai-results" ? <ListChecks size={15} /> :
                                         child.page === "chats" ? <MessageSquare size={15} /> :
                                           child.page === "bulk-send" ? <Send size={15} /> :
+                                            child.page === "email-templates" ? <Settings size={15} /> :
                                             child.page === "send-history" ? <Mail size={15} /> :
                                               child.page === "mail-inbox" ? <Inbox size={15} /> :
+                                                child.page === "mail-sent" ? <SendHorizontal size={15} /> :
                                                 child.page === "schedule-interview" ? <CalendarDays size={15} /> :
                                                   <ListChecks size={15} />}
                                     {child.label}
@@ -287,21 +374,28 @@ const Sidebar = () => {
                 key={path}
                 to={path}
                 onClick={closeSidebar}
+                title={collapsedTitle(label)}
                 className={linkClassName(path)}
               >
-                <Icon />
-                {label}
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className={labelClassName}>{label}</span>
               </Link>
             ))}
         </nav>
 
         {/* Profile and Logout */}
-        <div className="mx-4 mb-2 shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div
+          className={`mx-4 mb-2 shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+            collapsed ? "sm:mx-1 sm:p-2" : ""
+          }`}
+        >
           <Link
             to="/profile"
             onClick={closeSidebar}
             title="My profile"
             className={`-m-1 flex items-center gap-3 rounded-lg p-1 transition hover:bg-slate-100 ${
+              collapsed ? "sm:m-0 sm:justify-center" : ""
+            } ${
               location.pathname === "/profile"
                 ? "bg-teal-50"
                 : ""
@@ -309,7 +403,7 @@ const Sidebar = () => {
           >
             <Avatar name={user?.name} photo={photo} />
 
-            <div className="min-w-0 flex-1">
+            <div className={`min-w-0 flex-1 ${labelClassName}`}>
               <p className="truncate text-sm font-semibold text-slate-700">
                 {user?.name || "User"}
               </p>
@@ -323,19 +417,22 @@ const Sidebar = () => {
 
             <ChevronRight
               size={18}
-              className="shrink-0 text-slate-400"
+              className={`shrink-0 text-slate-400 ${collapsed ? "sm:hidden" : ""}`}
             />
           </Link>
 
           <button
+            type="button"
             onClick={requestLogout}
+            title={collapsedTitle("Logout")}
+            aria-label="Logout"
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 p-3 text-white transition hover:bg-teal-700"
           >
-            <LogOut size={18} />
-            Logout
+            <LogOut size={18} className="shrink-0" />
+            <span className={labelClassName}>Logout</span>
           </button>
         </div>
-      </div>
+      </aside>
 
       {/* Logout Confirmation Dialog */}
       {isLogoutDialogOpen && (

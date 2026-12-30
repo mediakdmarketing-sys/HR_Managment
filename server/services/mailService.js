@@ -1,5 +1,7 @@
 import nodemailer from "nodemailer";
 import { resolveMailTestConfig, scrubSecrets, smtpTlsOptions } from "../utils/mailSecurity.js";
+import { assertMailTargetAllowed } from "../utils/mailTarget.js";
+import { assertEmailAllowed } from "../utils/runtimeEnvironment.js";
 
 // Removes the environment SMTP credentials from error text before it is logged.
 export const scrubSmtpError = (message) =>
@@ -9,6 +11,11 @@ export const scrubSmtpError = (message) =>
 // SMTP_PASS=<16-character app password>.
 const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
 const FROM_NAME = process.env.MAIL_FROM_NAME || "KD Marketing Group HR";
+// A mailbox may carry its own display name (QA R4-3); anything unsafe for a header falls back.
+export const fromNameFor = (smtp) => {
+  const own = String(smtp?.senderName || "").trim();
+  return own && own.length <= 80 && !/[\r\n<>"\\]/.test(own) ? own : FROM_NAME;
+};
 
 export const isMailConfigured = () => Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
 
@@ -29,8 +36,9 @@ const getTransporter = () => {
 const escapeHtml = (text) =>
   String(text).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
-export const sendPasswordResetMail = ({ to, name, link }) =>
-  getTransporter().sendMail({
+export const sendPasswordResetMail = async ({ to, name, link }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
     from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
     to,
     subject: "Reset your HR Portal password",
@@ -47,21 +55,134 @@ export const sendPasswordResetMail = ({ to, name, link }) =>
   <p style="text-align:center;font-size:12px;color:#94a3b8;margin-top:16px">${escapeHtml(FROM_NAME)}</p>
 </div>`,
   });
+};
+
+// The employee's private leave page, and the one-time code that opens it.
+export const sendLeaveLinkMail = async ({ to, name, link }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
+    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+    to,
+    subject: "Your leave request link",
+    text: `Hello ${name || ""},\n\nUse your private link to request leave and to see your requests:\n${link}\n\nA one-time code will be emailed to you each time you open it. Do not share this link.\n\n${FROM_NAME}`,
+  });
+};
+
+export const sendLeaveCodeMail = async ({ to, name, code, minutes }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
+    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+    to,
+    subject: "Your leave page code",
+    text: `Hello ${name || ""},\n\nYour code is ${code}. It works for ${minutes} minutes and once only.\n\nIf you did not ask for it, you can ignore this email.\n\n${FROM_NAME}`,
+  });
+};
+
+// The employee's private link to check a month's salary statement, and the code that opens it.
+export const sendSalaryConfirmationMail = async ({ to, name, period, link, days }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
+    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+    to,
+    subject: `Please check your salary statement for ${period}`,
+    text: `Hello ${name || ""},\n\nYour attendance and salary statement for ${period} is ready to check. Open your private link, then confirm it or report an issue:\n${link}\n\nA one-time code will be emailed to you when you open it. The link works for ${days} days. Do not share it.\n\n${FROM_NAME}`,
+  });
+};
+
+export const sendSalaryCodeMail = async ({ to, name, code, minutes }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
+    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+    to,
+    subject: "Your salary statement code",
+    text: `Hello ${name || ""},\n\nYour code is ${code}. It works for ${minutes} minutes and once only.\n\nIf you did not ask for it, you can ignore this email.\n\n${FROM_NAME}`,
+  });
+};
+
+// The employee's private link for sending in one month's work report.
+export const sendReportLinkMail = async ({ to, name, link, period, expires }) => {
+  assertEmailAllowed(SMTP_HOST);
+  return getTransporter().sendMail({
+    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+    to,
+    subject: `Your monthly work report for ${period}`,
+    text: `Hello ${name || ""},\n\nPlease upload your work report for ${period} (PDF, up to 5 MB) using your private link:\n${link}\n\nThe link works until ${expires}. It is only for you; please do not forward it.\n\n${FROM_NAME}`,
+    html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1e293b;line-height:1.6">
+  <p>Hello ${escapeHtml(name || "")},</p>
+  <p>Please upload your work report for <strong>${escapeHtml(period)}</strong> (PDF, up to 5 MB) using your private link.</p>
+  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:10px">Upload my report</a></p>
+  <p style="font-size:13px;color:#64748b;word-break:break-all">${escapeHtml(link)}</p>
+  <p style="font-size:13px;color:#64748b">The link works until ${escapeHtml(expires)}. It is only for you; please do not forward it.</p>
+  <p>${escapeHtml(FROM_NAME)}</p>
+</div>`,
+  });
+};
+
+const GENERIC_FAILURE = "Email provider delivery failed";
+const CONNECTION_CODES = new Set(["ECONNECTION", "ETIMEDOUT", "ESOCKET", "ECONNREFUSED", "ECONNRESET", "EDNS", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH"]);
+
+/**
+ * Why an SMTP send failed, as a fixed sentence chosen from the SMTP status codes only. The
+ * server's free-text reply is never included (it can quote addresses or credentials).
+ * Returns { category, reason, smtpCode, temporary }.
+ */
+export const describeSmtpFailure = (error) => {
+  const responseCode = Number(error?.responseCode) || Number(String(error?.response || error?.message || "").match(/^\s*([245]\d\d)\b/)?.[1]) || null;
+  const enhanced = String(error?.response || error?.message || "").match(/\b([245]\.\d{1,3}\.\d{1,3})\b/)?.[1] || null;
+  const smtpCode = [responseCode, enhanced].filter(Boolean).join(" ") || null;
+  const code = String(error?.code || "");
+  const command = String(error?.command || "").toUpperCase();
+  const suffix = smtpCode ? ` (SMTP ${smtpCode})` : code ? ` (${code})` : "";
+  const result = (category, text, temporary = false) => ({ category, reason: `${text}${suffix}`, smtpCode, temporary });
+
+  // 4xx replies are temporary even during login (e.g. Gmail "454 4.7.0 Too many login attempts").
+  if (responseCode >= 400 && responseCode < 500) {
+    return result("temporary", "The mail server temporarily refused the email (for example a sending limit). Try again later", true);
+  }
+  if (code === "EAUTH" || [530, 534, 535].includes(responseCode) || enhanced?.startsWith("5.7.8")) {
+    return result("auth", "The mail server refused the login. Check the SMTP user and app password in Email Settings");
+  }
+  if (code === "ETLS" || /certificate|self.signed|TLS/i.test(code)) {
+    return result("tls", "A secure connection to the mail server could not be made (TLS or certificate problem)");
+  }
+  if (CONNECTION_CODES.has(code)) {
+    return result("connection", "The mail server could not be reached or stopped responding. Try again", true);
+  }
+  if (code === "EENVELOPE" || command.startsWith("RCPT") || ([550, 551, 553].includes(responseCode) && (!enhanced || enhanced.startsWith("5.1")))) {
+    return result("recipient", "The recipient's mail server rejected the address; it may not exist or may be mistyped");
+  }
+  if (responseCode === 552 || responseCode === 554 || enhanced?.startsWith("5.7")) {
+    return result("policy", "The mail server rejected the message (content or sending policy)");
+  }
+  return result("unknown", GENERIC_FAILURE);
+};
+
+// A password, or for a Microsoft 365 account a fresh access token.
+const smtpAuth = async (smtp) => (smtp.getAccessToken
+  ? { type: "OAuth2", user: smtp.user, accessToken: await smtp.getAccessToken() }
+  : { user: smtp.user, pass: smtp.password });
+const usableSmtp = (smtp) => Boolean(smtp?.host && smtp.user && (smtp.password || smtp.getAccessToken));
 
 // Sends recruitment mail through the given SMTP account (normally the saved recruitment
 // mailbox from getRecruitmentSmtpConfig). TLS is mandatory and certificates are verified;
 // protocol logging stays off and any error is scrubbed of the credentials before it is
 // rethrown. The From address is the authenticated mailbox, as most providers require.
-export const sendRecruitmentMail = async ({ to, subject, text, smtp }) => {
-  if (!smtp?.host || !smtp?.user || !smtp?.password) {
+// messageId / inReplyTo / references are optional threading headers; callers must pass
+// only real <local@domain> Message-IDs.
+// `bcc` (one address) is used by the bulk interview email: To is the company address and the
+// single candidate is in BCC, so no candidate address appears in To or CC.
+export const sendRecruitmentMail = async ({ to, bcc, subject, text, smtp, messageId, inReplyTo, references }) => {
+  if (!usableSmtp(smtp)) {
     throw Object.assign(new Error("SMTP email delivery is not configured"), { code: "CONFIG_REQUIRED" });
   }
-  const credentials = [{ user: smtp.user, password: smtp.password }];
+  assertEmailAllowed(smtp.host);
+  const auth = await smtpAuth(smtp);
+  const credentials = [{ user: smtp.user, password: auth.accessToken || auth.pass }];
   const mailTransport = nodemailer.createTransport({
     host: smtp.host,
     port: Number(smtp.port) || 465,
     ...smtpTlsOptions({ secure: smtp.secure }),
-    auth: { user: smtp.user, pass: smtp.password },
+    auth,
     connectionTimeout: 15000,
     greetingTimeout: 15000,
     socketTimeout: 30000,
@@ -70,15 +191,50 @@ export const sendRecruitmentMail = async ({ to, subject, text, smtp }) => {
   });
   try {
     const info = await mailTransport.sendMail({
-      from: `"${FROM_NAME}" <${smtp.user}>`,
+      from: `"${fromNameFor(smtp)}" <${smtp.user}>`,
       to,
+      // Sent from an additional account: replies go to the recruitment inbox.
+      ...(smtp.replyTo && smtp.replyTo !== smtp.user ? { replyTo: smtp.replyTo } : {}),
+      ...(bcc ? { bcc } : {}),
       subject,
       text,
+      ...(messageId ? { messageId } : {}),
+      ...(inReplyTo ? { inReplyTo } : {}),
+      ...(references?.length ? { references } : {}),
     });
-    return { messageId: info?.messageId || null };
+    return { messageId: info?.messageId || messageId || null };
   } catch (error) {
     const detail = scrubSecrets(error?.message || "delivery failed", credentials);
-    throw Object.assign(new Error(`SMTP delivery failed: ${detail}`), { code: error?.code || "SMTP_DELIVERY_FAILED" });
+    const failure = describeSmtpFailure(error);
+    throw Object.assign(new Error(`SMTP delivery failed: ${detail}`), {
+      code: error?.code || "SMTP_DELIVERY_FAILED",
+      // Safe to store and show: a fixed sentence plus status codes, never the server's text.
+      failure,
+    });
+  } finally {
+    mailTransport.close?.();
+  }
+};
+
+// Logs in to the given (saved recruitment) SMTP account and disconnects; sends nothing.
+// Throws with a safe reason (describeSmtpFailure) when the login or connection fails.
+export const verifyRecruitmentSmtp = async (smtp) => {
+  if (!usableSmtp(smtp)) {
+    throw Object.assign(new Error("SMTP email delivery is not configured"), { code: "CONFIG_REQUIRED" });
+  }
+  const auth = await smtpAuth(smtp);
+  const mailTransport = nodemailer.createTransport({
+    host: smtp.host,
+    port: Number(smtp.port) || 465,
+    ...smtpTlsOptions({ secure: smtp.secure }),
+    auth,
+    connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 20000, logger: false, debug: false,
+  });
+  try {
+    await mailTransport.verify();
+    return { host: smtp.host, port: Number(smtp.port) || 465, user: smtp.user };
+  } catch (error) {
+    throw Object.assign(new Error("SMTP connection check failed"), { code: error?.code || "SMTP_CHECK_FAILED", failure: describeSmtpFailure(error) });
   } finally {
     mailTransport.close?.();
   }
@@ -101,6 +257,7 @@ export const testSmtpConnection = async (customConfig = {}) => {
     defaultPort: 465,
     label: "SMTP",
   });
+  await assertMailTargetAllowed({ host, port, kind: "smtp" });
   const credentials = [{ user, password }];
 
   console.log(`[SMTP Test] Testing connection to ${host}:${port} (secure=${secure})`);

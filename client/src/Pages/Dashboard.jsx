@@ -32,24 +32,20 @@ import { getUser } from "../utils/auth";
 
 import { getUsers } from "../api/userApi";
 import { getLeaveRequests } from "../api/leaveApi";
+import { getAttendanceRecords } from "../api/attendanceApi";
+import DashboardClocks from "../components/DashboardClocks";
+import { attendanceSummaryForDay, directoryEmployees, employeesOnLeaveToday, headcountByDepartment } from "../utils/dashboardStats";
 import { getRecruitmentRows, getRecruitmentStatus } from "../api/recruitmentApi";
+import { formatDate as formatUserDate, getUserZone, timeZoneLabel, userDateOf, userHour, userToday } from "../utils/userTime.js";
+import LoadError from "../components/ui/LoadError";
+import { Loading } from "../components/ui/Loader";
 
 const NEW_JOINER_DAYS = 14;
 
-const toDateKey = (date) => {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-};
-
-const formatDate = (date) =>
-  new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(date));
+const formatDate = (date) => formatUserDate(date, { month: "short", day: "numeric", year: "numeric" }, "en");
 
 const greeting = () => {
-  const hour = new Date().getHours();
+  const hour = userHour();
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
@@ -66,6 +62,12 @@ const useDashboardData = (loaders, deps) => {
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setIsLoading(true);
+    setLoadError("");
+    setAttempt((count) => count + 1);
+  };
 
   useEffect(() => {
     let active = true;
@@ -85,9 +87,9 @@ const useDashboardData = (loaders, deps) => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, attempt]);
 
-  return { data, isLoading, loadError };
+  return { data, isLoading, loadError, attempt, retry };
 };
 
 const Skeleton = ({ className = "h-8 w-16" }) => (
@@ -233,14 +235,7 @@ const DepartmentTick = ({ x, y, payload }) => {
 };
 
 const DepartmentChart = ({ employees }) => {
-  const counts = employees.reduce((totals, employee) => {
-    const department = employee.department || "Unassigned";
-    totals[department] = (totals[department] || 0) + 1;
-    return totals;
-  }, {});
-  const data = Object.entries(counts)
-    .map(([department, count]) => ({ department, count }))
-    .sort((a, b) => b.count - a.count);
+  const data = headcountByDepartment(employees);
 
   if (!data.length) {
     return (
@@ -299,13 +294,18 @@ const HrDashboard = ({ user }) => {
     data: [usersData, leaveData],
     isLoading,
     loadError,
+    attempt,
+    retry,
   } = useDashboardData(() => [getUsers(1, "all", 1000), getLeaveRequests()], []);
   useEffect(() => {
     let active = true;
     const loadRecruitmentOverview = async () => {
       try {
         const status = await getRecruitmentStatus();
-        if (!status.data.data.firebase) throw new Error("Recruitment Firebase is unavailable");
+        if (!status.data.data.firebase) {
+          if (active) setRecruitmentOverview({ loading: false, unavailable: true, data: null });
+          return;
+        }
         const collections = [
           ["jobs", "recruitmentJobs"],
           ["candidates", "recruitmentCandidates"],
@@ -324,36 +324,46 @@ const HrDashboard = ({ user }) => {
           });
         }
       } catch {
-        if (active) setRecruitmentOverview({ loading: false, unavailable: true, data: null });
+        if (active) setRecruitmentOverview({ loading: false, unavailable: false, failed: true, data: null });
       }
     };
     void loadRecruitmentOverview();
     return () => { active = false; };
-  }, []);
-  const employees = usersData?.users || [];
+  }, [attempt]);
+  // Archived employees are not part of the headcount, matching the Employees list (QA B-7).
+  const employees = directoryEmployees(usersData?.users || []);
   const leaveRequests = leaveData || [];
+  // Attendance for today. If it cannot be loaded the tile says so instead of showing zeros.
+  const [attendance, setAttendance] = useState({ loading: true, error: false, records: [] });
+  useEffect(() => {
+    let active = true;
+    getAttendanceRecords()
+      .then((response) => { if (active) setAttendance({ loading: false, error: false, records: response.data.data || [] }); })
+      .catch(() => { if (active) setAttendance({ loading: false, error: true, records: [] }); });
+    return () => { active = false; };
+  }, [attempt]);
+  // Every part of the page is asked for again, whichever one failed.
+  const retryAll = () => {
+    setRecruitmentOverview({ loading: true, unavailable: false, data: null });
+    setAttendance({ loading: true, error: false, records: [] });
+    retry();
+  };
 
   const currentEmployeeId = user?._id ?? user?.id;
-  const today = toDateKey(new Date(loadedAt));
+  // "Today" on this screen is today on this user's own calendar.
+  const today = userDateOf(loadedAt);
   const newJoinerSince = loadedAt - NEW_JOINER_DAYS * 86400000;
   const activeEmployees = employees.filter((employee) => employee.status === "Active");
   const newJoiners = employees.filter(
     (employee) => employee.createdAt && new Date(employee.createdAt).getTime() >= newJoinerSince,
   );
-  const onLeaveToday = new Set(
-    leaveRequests
-      .filter(
-        (request) =>
-          request.status === "Approved" &&
-          request.startDate <= today &&
-          request.endDate >= today,
-      )
-      .map((request) => request.employeeId),
-  ).size;
+  const onLeaveToday = employeesOnLeaveToday(leaveRequests, today);
+  const attendanceToday = attendanceSummaryForDay(attendance.records, today);
   // HR's own requests are reviewed by Managers, so they are not HR approvals.
   const reviewable = leaveRequests.filter((request) => request.employeeId !== currentEmployeeId);
   const pendingLeave = reviewable.filter((request) => request.status === "Pending").length;
-  const show = (value) => (isLoading ? "…" : value);
+  // A number that was not loaded is never shown as 0.
+  const show = (value) => (isLoading ? "…" : loadError ? "—" : value);
   const recruitment = recruitmentOverview.data;
   const openJobs = recruitment?.jobs.filter((job) => job.status === "Open").length || 0;
   const activeApplications = recruitment?.applications.filter(
@@ -364,16 +374,21 @@ const HrDashboard = ({ user }) => {
     new Date(interview.scheduledAt || interview.interview_date || interview.scheduled_at).getTime() >= loadedAt,
   ).length || 0;
 
+  // Nothing half-filled is shown: the loader stays until every part has answered.
+  if (isLoading || attendance.loading || recruitmentOverview.loading) {
+    return <Loading variant="screen" label="Loading your dashboard…" />;
+  }
+
   return (
     <>
       {loadError && (
-        <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadError}</p>
+        <LoadError message={loadError} onRetry={retryAll} />
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total headcount"
-          value={employees.length}
+          value={show(employees.length)}
           detail="Employees in the directory"
           icon={Users}
           color="bg-teal-50 text-teal-700"
@@ -382,7 +397,7 @@ const HrDashboard = ({ user }) => {
         />
         <StatCard
           label="Active employees"
-          value={activeEmployees.length}
+          value={show(activeEmployees.length)}
           detail="Currently marked as active"
           icon={UserCheck}
           color="bg-emerald-50 text-emerald-700"
@@ -391,7 +406,7 @@ const HrDashboard = ({ user }) => {
         />
         <StatCard
           label="New joiners"
-          value={newJoiners.length}
+          value={show(newJoiners.length)}
           detail={`Added in the last ${NEW_JOINER_DAYS} days`}
           icon={UserPlus}
           color="bg-blue-50 text-blue-700"
@@ -400,7 +415,7 @@ const HrDashboard = ({ user }) => {
         />
         <StatCard
           label="Departures"
-          value={employees.length - activeEmployees.length}
+          value={show(employees.length - activeEmployees.length)}
           detail="Marked as not active"
           icon={UserMinus}
           color="bg-amber-50 text-amber-700"
@@ -411,7 +426,7 @@ const HrDashboard = ({ user }) => {
 
       <Panel
         title="Recruitment overview"
-        description="Counts from Firebase recruitment records returned by the service (up to 1,000 per collection)."
+        description="Jobs, candidates and applications in Recruitment."
         icon={BriefcaseBusiness}
         action={<PanelLink to="/recruitment/jobs">Open Recruitment</PanelLink>}
       >
@@ -419,6 +434,8 @@ const HrDashboard = ({ user }) => {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-20 w-full" />)}
           </div>
+        ) : recruitmentOverview.failed ? (
+          <LoadError message="Recruitment figures could not be loaded." onRetry={retryAll} />
         ) : recruitmentOverview.unavailable ? (
           <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
             Recruitment metrics are unavailable until the authenticated Firebase recruitment service is configured.
@@ -449,10 +466,10 @@ const HrDashboard = ({ user }) => {
           action={<PanelLink to="/employees">Directory</PanelLink>}
           className="xl:col-span-2"
         >
-          {isLoading ? <Skeleton className="h-48 w-full" /> : <DepartmentChart employees={employees} />}
+          {isLoading ? <Skeleton className="h-48 w-full" /> : loadError ? <p className="text-sm text-slate-500">Not available until the data loads.</p> : <DepartmentChart employees={employees} />}
         </Panel>
 
-        <Panel title="Today at a glance" description={formatDate(loadedAt)} icon={Clock3}>
+        <Panel title="Today at a glance" description={`${formatDate(today)} (${timeZoneLabel(getUserZone())})`} icon={Clock3}>
           <div className="space-y-3">
             <Link
               to="/leave"
@@ -473,13 +490,28 @@ const HrDashboard = ({ user }) => {
               </span>
               <span className="text-lg font-bold text-slate-800">{show(onLeaveToday)}</span>
             </div>
-            {["Present", "Late", "Currently working"].map((label) => (
-              <div key={label} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-                <span className="text-sm text-slate-500">{label}</span>
-                <span className="text-sm font-semibold text-slate-400">—</span>
+            {attendance.error ? (
+              <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                <span>Attendance could not be loaded.</span>
+                <button type="button" onClick={retryAll} className="font-semibold text-teal-700 hover:underline">Try again</button>
               </div>
-            ))}
-            <p className="text-xs text-slate-400">Attendance tracking will be connected later.</p>
+            ) : attendance.loading ? (
+              <Skeleton className="h-10 w-full" />
+            ) : attendanceToday.total ? (
+              <>
+                {Object.entries(attendanceToday.counts).map(([label, count]) => (
+                  <div key={label} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3" data-testid="attendance-today-row">
+                    <span className="text-sm text-slate-600">{label}</span>
+                    <span className="text-sm font-semibold text-slate-800">{count}</span>
+                  </div>
+                ))}
+                <Link to="/attendance" className="block text-xs font-semibold text-teal-700 hover:underline">Attendance for today · {attendanceToday.total} record{attendanceToday.total === 1 ? "" : "s"}</Link>
+              </>
+            ) : (
+              <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500" data-testid="attendance-today-empty">
+                No attendance records for today yet. Attendance is added on the <Link to="/attendance" className="font-semibold text-teal-700 hover:underline">Attendance page</Link>.
+              </p>
+            )}
           </div>
         </Panel>
       </div>
@@ -496,6 +528,8 @@ const HrDashboard = ({ user }) => {
             <div className="space-y-3">
               {[0, 1, 2].map((key) => <Skeleton key={key} className="h-12 w-full" />)}
             </div>
+          ) : loadError ? (
+            <p className="text-sm text-slate-500">Not available until the data loads.</p>
           ) : reviewable.length ? (
             <div className="-mx-3 divide-y divide-slate-100">
               {reviewable.slice(0, 5).map((request) => (
@@ -518,14 +552,6 @@ const HrDashboard = ({ user }) => {
                 {show(pendingLeave)} pending
               </span>
             </Link>
-            {["Attendance corrections", "Payroll reviews"].map((item) => (
-              <div key={item} className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
-                <span className="text-sm text-slate-500">{item}</span>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-400">
-                  Coming soon
-                </span>
-              </div>
-            ))}
           </div>
         </Panel>
       </div>
@@ -565,7 +591,7 @@ const Dashboard = () => {
                 <span className="rounded-full bg-white/15 px-3 py-1 font-semibold text-teal-100">
                   HR
                 </span>
-                <span className="text-slate-300">{formatDate(new Date())}</span>
+                <span className="text-slate-300">{formatDate(userToday())}</span>
               </div>
               <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
                 {greeting()}, {firstName}
@@ -592,6 +618,8 @@ const Dashboard = () => {
             </div>
           </div>
         </section>
+
+        <DashboardClocks />
 
         <HrDashboard user={user} />
       </div>

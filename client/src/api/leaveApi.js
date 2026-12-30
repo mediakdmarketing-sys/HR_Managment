@@ -19,8 +19,6 @@ export const updateLeaveStatus = (id, status, expectedAllocation) =>
   );
 export const getLeavePolicies = () =>
   axios.get(`${API_BASE}/leaves/policies`, authConfig());
-export const createLeavePolicy = (data) =>
-  axios.post(`${API_BASE}/leaves/policies`, data, authConfig());
 export const getLeaveAllocationPreview = (id) =>
   axios.get(`${API_BASE}/leaves/${id}/allocation`, authConfig());
 export const getLeaveAttachment = (id) =>

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import ThemeToggle from "../components/ThemeToggle";
-import logo from "../assets/kd-logo.jpeg";
+import logo from "../assets/kd-logo-mark.png";
 
 const features = [
   {
@@ -93,9 +93,9 @@ const ProductPreview = () => (
         </div>
         <div className="rounded-xl border border-slate-200 bg-white">
           {[
-            ["Arun Prakash", "Annual leave · 3 days", "Pending", "bg-amber-100 text-amber-700"],
-            ["Madhan", "Medical leave · 1 day", "Approved", "bg-emerald-100 text-emerald-700"],
-            ["Gokul", "Casual leave · 2 days", "Approved", "bg-emerald-100 text-emerald-700"],
+            ["Arun Prakash", "Personal Leave · 3 days", "Pending", "bg-amber-100 text-amber-700"],
+            ["Madhan", "Cultural holiday · 1 day", "Approved", "bg-emerald-100 text-emerald-700"],
+            ["Gokul", "Personal Leave · 2 days", "Approved", "bg-emerald-100 text-emerald-700"],
           ].map(([name, detail, status, tone]) => (
             <div key={name} className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0">
               <div className="flex items-center gap-3">
@@ -131,7 +131,7 @@ function Home() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link to="/" className="flex items-center gap-3">
-            <img src={logo} alt="KD Marketing Group" className="h-10 w-10 rounded-xl object-cover shadow-sm" />
+            <img src={logo} alt="KD Marketing Group" className="h-10 w-10 rounded-full object-contain shadow-sm ring-1 ring-slate-200" />
             <div>
               <p className="text-lg font-bold leading-tight text-slate-800">HRMS</p>
               <p className="text-xs text-slate-500">KD Marketing Group</p>
@@ -283,7 +283,7 @@ function Home() {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-7 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="flex items-center gap-2">
-            <img src={logo} alt="" className="h-6 w-6 rounded-md object-cover" />
+            <img src={logo} alt="" className="h-6 w-6 rounded-full object-contain" />
             HRMS · KD Marketing Group
           </span>
           <span>© {new Date().getFullYear()} Employee and HR management portal</span>

@@ -201,7 +201,11 @@ test("an email-created application raises one alert, with no duplicate CV alert"
   const alerts = rows("recruitmentNotifications");
   assert.equal(alerts.length, 1, `expected one alert, got ${alerts.map((n) => n.type).join(", ")}`);
   assert.equal(alerts[0].type, "new_application");
-  assert.match(alerts[0].message, /Email Applicant applied for Junior Software Developer via email/);
+  // The sender display name ("Email Applicant") is never used as the candidate name. This
+  // fixture CV and email contain no name, so the address is shown and HR is asked to review.
+  assert.match(alerts[0].message, /applied for Junior Software Developer via email/);
+  assert.equal(alerts[0].message.includes("Email Applicant"), false, "sender display name used as candidate name");
+  assert.equal(rows("recruitmentCandidates").find((row) => row.email === "email.applicant@example.test").nameReview.required, true);
   assert.equal(rows("recruitmentEmailReplies")[0].processingStatus, "Processed");
 
   const main = await call("GET", "/api/notifications");
@@ -213,24 +217,40 @@ test("an email-created application raises one alert, with no duplicate CV alert"
   assert.equal(rows("recruitmentNotifications").length, 1);
 });
 
-test("if the CV cannot be stored, no application or new candidate is created", async () => {
+// Phase 3 rule (TL review): an email naming an open job is an application for that job even
+// when its CV cannot be stored (or is missing); it is linked to the job and says so.
+test("if the CV cannot be stored, the application is still created for the named job", async () => {
   storage.fail = true; // e.g. the configured Storage bucket does not exist
   const result = await poll(mime({ id: "e2", from: "Storage Fail <storage.fail@example.test>", subject: "Application for Junior Software Developer" }));
   assert.equal(result.errorCount, 0);
   const [reply] = rows("recruitmentEmailReplies");
+  assert.equal(reply.processingStatus, "Processed");
+  assert.equal(reply.processingNote, "Application received; the CV attachment could not be stored");
+  const [application] = rows("recruitmentApplications");
+  assert.equal(application.jobId, "job1");
+  assert.equal(reply.applicationId, Object.keys(database.dump("recruitmentApplications"))[0]);
+  assert.match(application.notes, /without a CV/);
+  assert.equal(rows("recruitmentResumes").length, 0);
+  assert.equal(rows("recruitmentCandidates").length, 2, "the applicant is a candidate");
+});
+
+test("a CV that cannot be stored and names no job still rolls back the new candidate", async () => {
+  storage.fail = true;
+  await poll(mime({ id: "e2b", from: "Storage Fail <storage.fail@example.test>", subject: "Application for Astronaut" }));
+  const [reply] = rows("recruitmentEmailReplies");
   assert.equal(reply.processingStatus, "Needs Review");
   assert.equal(reply.processingNote, "CV could not be stored");
-  assert.equal(reply.applicationId, null);
-  assert.equal(rows("recruitmentApplications").length, 0, "application created without a stored CV");
+  assert.equal(rows("recruitmentApplications").length, 0);
   assert.equal(rows("recruitmentCandidates").length, 1, "candidate created without a stored CV was not rolled back");
 });
 
-test("a CV failure from an existing candidate keeps that candidate", async () => {
+test("a CV failure from an existing candidate keeps that candidate and links the application", async () => {
   storage.fail = true;
   await poll(mime({ id: "e3", from: "Manual Candidate <manual.candidate@example.test>", subject: "Application for Junior Software Developer" }));
   assert.ok(database.dump("recruitmentCandidates").cand1, "existing candidate was removed");
   assert.equal(rows("recruitmentEmailReplies")[0].candidateId, "cand1");
-  assert.equal(rows("recruitmentApplications").length, 0);
+  assert.equal(rows("recruitmentApplications").length, 1);
+  assert.equal(rows("recruitmentApplications")[0].candidateId, "cand1");
 });
 
 test("a stored CV with no matching job raises one CV alert and no application", async () => {

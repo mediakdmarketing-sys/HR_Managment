@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "react-toastify";
+import { toast } from "../utils/toast";
 import Sidebar from "../components/Sidebar";
 import { getUser } from "../utils/auth";
+import { readSidebarCollapsed, writeSidebarCollapsed } from "../utils/sidebarPreference";
 import NavBar from "../components/NavBar";
+import { chimeFor, listenForFirstAction, onSoundReady } from "../utils/notificationSound";
 import AiAssistant from "../components/AiAssistant";
 import {
   getNotifications,
@@ -13,11 +15,27 @@ import {
 // Kept outside the component so moving between pages does not toast the same notification again.
 const toastedNotifications = new Set();
 let pollingUserId = null;
+// The last list read, for the chime that is waiting for the browser to allow sound.
+let lastRead = { userId: null, list: [] };
+let waitingForClick = false;
+let askedForClick = false;
+
+// One quiet chime for the unread notifications this device has not handled yet.
+const sound = async () => {
+  const result = await chimeFor(lastRead.list, { userId: lastRead.userId });
+  waitingForClick = result === "blocked";
+  if (waitingForClick && !askedForClick) {
+    askedForClick = true;
+    toast.info("Your browser holds sound until the page is used. Click anywhere on the page to allow notification sounds.", { autoClose: 8000 });
+  }
+};
 
 const UserLayout = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
+    listenForFirstAction();
+    const stopWaiting = onSoundReady(() => { if (waitingForClick) sound(); });
     let active = true;
     const pollNotifications = async () => {
       try {
@@ -26,13 +44,17 @@ const UserLayout = ({ children }) => {
         const latest = response.data.data || [];
         setNotifications(latest);
 
+        const userId = getUser()?._id ?? getUser()?.id;
+        lastRead = { userId, list: latest };
+        // Unread ones chime even if they were created before the app was opened.
+        await sound();
+
         // On the first load only remember what exists; toast only what arrives afterwards.
         const fresh = latest.filter(
           (notification) =>
             !notification.isRead && !toastedNotifications.has(notification.id),
         );
         latest.forEach((notification) => toastedNotifications.add(notification.id));
-        const userId = getUser()?._id ?? getUser()?.id;
         if (pollingUserId !== userId) {
           pollingUserId = userId;
           return;
@@ -49,7 +71,7 @@ const UserLayout = ({ children }) => {
                 ? toast.error
                 : toast.info;
           showToast(`${notification.title}: ${notification.message}`, {
-            theme: "dark",
+            toastId: `notification:${notification.id}`,
             autoClose: 7000,
           });
           if ("Notification" in window) {
@@ -73,6 +95,7 @@ const UserLayout = ({ children }) => {
     const timer = window.setInterval(pollNotifications, 10000);
     return () => {
       active = false;
+      stopWaiting();
       window.clearInterval(timer);
     };
   }, []);
@@ -101,11 +124,25 @@ const UserLayout = ({ children }) => {
     }
   }, []);
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((current) => {
+      writeSidebarCollapsed(!current);
+      return !current;
+    });
+  }, []);
+
   return (
     <div className="app-bg h-screen overflow-hidden bg-slate-100 flex">
-      <Sidebar />
+      <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
 
-      <div className="min-w-0 flex-1 h-screen overflow-y-auto p-6 sm:ml-64">
+      <div
+        data-testid="app-content"
+        // The extra space at the bottom lets the last controls scroll clear of the assistant button.
+        className={`min-w-0 flex-1 h-screen overflow-y-auto px-6 pb-24 transition-[margin] duration-300 ease-in-out motion-reduce:transition-none ${
+          sidebarCollapsed ? "sm:ml-20" : "sm:ml-64"
+        }`}
+      >
         <NavBar
           notifications={notifications}
           onRead={markRead}
