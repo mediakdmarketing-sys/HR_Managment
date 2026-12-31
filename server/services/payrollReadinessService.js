@@ -176,6 +176,7 @@ export const createPayrollReadinessService = ({ database, terms, today = current
         // Details HR still has to fill in, listed separately from what concerns this month's figures.
         if (!["paid", "not_employed"].includes(result.state)) {
           const missing = [];
+          if (!String(employee.department || "").trim()) missing.push("department");
           if (!startDateOf(employee, []).date) missing.push("joining date");
           if (result.blockers.some((item) => /SALARY/.test(item.code))) missing.push("salary");
           const bank = employeeBankCompletionMissing({ ...employee, accountNumber: employee.accountNumber || employee.accountNumberMasked });

@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
 import { firestore } from "../config/firebase.js";
 import { createUserService, updateUserService } from "./userService.js";
+import { readDepartmentNames } from "./departmentService.js";
 import { addAudit, valuesOf } from "./attendanceRecordService.js";
 import { flagPayrollReview } from "./payrollReviewFlags.js";
 import { calculateAttendance } from "../utils/attendanceCalculation.js";
@@ -15,6 +16,7 @@ import { workingDatesBetween } from "../utils/leaveDays.js";
 import { CULTURAL_LEAVE_TYPE, PERSONAL_LEAVE_TYPE } from "../utils/leavePolicy.js";
 import { findOverlappingLeave, formatLeaveNumber, nextLeaveNumber } from "../utils/leaveRequestImport.js";
 import { normalizeEmployeeEmail } from "../utils/employeeDirectory.js";
+import { canonicalDepartment } from "../utils/departments.js";
 import { formatClockMinutes, OFFICIAL_TIME_ZONE, shortWeekday, zonedParts } from "../utils/officialTime.js";
 
 export const MAX_ITEMS = 200;
@@ -63,20 +65,30 @@ const sameText = (left, right) => text(left).toLowerCase() === text(right).toLow
 
 // Which HRMS values a send may change: only those WorkBuddy itself changed, and only where HR had
 // not put something different there.
-const changesFor = (employee, sent) => {
+const changesFor = (employee, sent, department) => {
   // HR accounts and archived employees are managed in HRMS only.
   if (employee.role === "HR" || employee.status === "Archived") return {};
   const before = employee.workbuddy;
   const changes = {};
   if (before) {
-    for (const field of ["name", "email", "department"]) {
+    for (const field of ["name", "email"]) {
       if (sent[field] && !sameText(sent[field], before[field]) && sameText(employee[field], before[field])) changes[field] = sent[field];
     }
+    if (department && !sameText(sent.department, before.department) && sameText(employee.department, before.department)) changes.department = department;
   }
+  // Nobody has given this person a department yet, so WorkBuddy's one fills the gap.
+  if (department && !text(employee.department)) changes.department = department;
   const statusChanged = before ? before.status !== sent.status : sent.status === "inactive";
   const hrKeptStatus = before && employee.status !== hrmsStatus(before.status);
   if (statusChanged && !hrKeptStatus && employee.status !== hrmsStatus(sent.status)) changes.status = hrmsStatus(sent.status);
   return changes;
+};
+
+// WorkBuddy's department as HRMS spells it, or "" when it has none or one that is not on the HRMS list.
+const departmentOf = async (sent) => {
+  if (!sent.department) return "";
+  const inUse = (await employees.get()).docs.map((doc) => doc.data().department);
+  return canonicalDepartment(sent.department, inUse, await readDepartmentNames(firestore)) || "";
 };
 
 const saveEmployee = async (item) => {
@@ -91,14 +103,17 @@ const saveEmployee = async (item) => {
     }
   }
   if (!employee) {
-    if (!sent.department) throw refuse("A new employee needs a department. Set it in WorkBuddy and send again.");
-    // No login and no HR role: WorkBuddy cannot give access to HRMS.
-    const created = await createUserService({ name: sent.name, email: sent.email, department: sent.department, role: "Employee", status: hrmsStatus(sent.status) });
+    // No login and no HR role: WorkBuddy cannot give access to HRMS. Without a department the
+    // person is still added, and the Employees page asks HR to choose one.
+    const created = await createUserService(
+      { name: sent.name, email: sent.email, department: await departmentOf(sent), role: "Employee", status: hrmsStatus(sent.status) },
+      { allowNoDepartment: true },
+    );
     await employees.doc(created.id).update({ workbuddy: sent });
     return;
   }
   if (isDeepStrictEqual(employee.workbuddy, sent)) return;
-  const changes = changesFor(employee, sent);
+  const changes = changesFor(employee, sent, await departmentOf(sent));
   if (Object.keys(changes).length) await updateUserService(employee.id, changes, ACTOR.name, { actor: ACTOR });
   await employees.doc(employee.id).update({ workbuddy: sent });
 };

@@ -28,7 +28,7 @@ export const makeEmployeeDirectoryPersistence = (database) => {
   // source is audited and never stored on the employee record.
   const create = async (input, options = {}) => {
     // Everything except the department list is checked first; the list needs the stored employees.
-    const preliminary = validateEmployeeInput(input);
+    const preliminary = validateEmployeeInput(input, { allowNoDepartment: options.allowNoDepartment });
     const listedDepartments = await readDepartmentNames(database);
     const arrival = options.arrival === "csvImport" ? "csvImport" : "manual";
     const joiningSource = preliminary.joiningDate
@@ -45,7 +45,7 @@ export const makeEmployeeDirectoryPersistence = (database) => {
           transaction.get(employees),
           transaction.get(counterReference),
         ]);
-      const validated = validateEmployeeInput(input, { knownDepartments: inUse(employeesSnapshot), departments: listedDepartments });
+      const validated = validateEmployeeInput(input, { knownDepartments: inUse(employeesSnapshot), departments: listedDepartments, allowNoDepartment: options.allowNoDepartment });
       if (
         emailIndexSnapshot.exists ||
         employeesSnapshot.docs.some(
@@ -78,7 +78,7 @@ export const makeEmployeeDirectoryPersistence = (database) => {
       );
       const employee = buildNewEmployeeRecord(
         { ...validated, employeeId: id },
-        { id, createdAt },
+        { id, createdAt, allowNoDepartment: options.allowNoDepartment },
       );
       const employeeData = { ...employee };
       delete employeeData.id;

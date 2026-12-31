@@ -7,6 +7,7 @@ import { toast } from "../utils/toast";
 import UserLayout from "../layouts/UserLayout";
 import BackButton from "../components/ui/BackButton";
 import {
+  updateUser,
   createUser,
   saveEmployeePhoto,
   disableUser,
@@ -490,6 +491,19 @@ function Employees() {
 
   const departmentBadgeClass = (department) => DEPARTMENT_COLORS[String(department || "").trim().toLowerCase()] || "bg-slate-100 text-slate-600";
 
+  // People without a department (WorkBuddy can add them): HR picks one right in the warning.
+  const withoutDepartment = employees.filter((employee) => employee.status !== "Archived" && !String(employee.department || "").trim());
+  const assignDepartment = async (employee, department) => {
+    if (!department) return;
+    try {
+      await updateUser(employee.id, { department });
+      setEmployees((current) => current.map((item) => (item.id === employee.id ? { ...item, department } : item)));
+      toast.success(`${employee.name} is now in ${department}`, { theme: "dark" });
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not save the department.", { theme: "dark" });
+    }
+  };
+
   const updateForm = (event) => {
     const { name, value } = event.target;
     setForm((currentForm) => {
@@ -677,6 +691,33 @@ function Employees() {
       <div className="space-y-6">
         <BackButton />
         <PageHeader title="Employee Management" description="Search, filter and manage your employee directory." />
+
+        {withoutDepartment.length > 0 && (
+          <section role="alert" className="rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200">
+            <p className="flex items-center gap-2 text-sm font-semibold text-amber-800">
+              <AlertTriangle size={18} />
+              {withoutDepartment.length === 1 ? "1 employee has" : `${withoutDepartment.length} employees have`} no department assigned yet.
+            </p>
+            <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+              {withoutDepartment.map((employee) => (
+                <li key={employee.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-2 text-sm text-slate-700">
+                  <span><span className="font-semibold">{employee.name}</span> · {employee.email}</span>
+                  {canAddEmployee && (
+                    <select
+                      aria-label={`Department for ${employee.name}`}
+                      value=""
+                      onChange={(event) => assignDepartment(employee, event.target.value)}
+                      className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-teal-500"
+                    >
+                      <option value="">Select department</option>
+                      {managedChoices.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
           <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center">
@@ -885,7 +926,7 @@ function Employees() {
                             employee.department,
                           )}`}
                         >
-                          {employee.department}
+                          {employee.department || "Not assigned"}
                         </span>
                       </td>
                       <td className="px-3 py-4">

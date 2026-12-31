@@ -165,7 +165,8 @@ const resolveDepartment = (value, knownDepartments, managed) => {
   throw employeeError(`Choose a department from the list: ${departmentList(departmentOptions(knownDepartments, managed))}.`);
 };
 
-export const validateEmployeeInput = (input, { knownDepartments, departments } = {}) => {
+// `allowNoDepartment` is for WorkBuddy, which may not have one yet: HR picks it later on the Employees page.
+export const validateEmployeeInput = (input, { knownDepartments, departments, allowNoDepartment = false } = {}) => {
   const name = String(input.name || "").trim();
   const email = normalizeEmployeeEmail(input.email);
   const role = String(input.role || "Employee").trim();
@@ -185,10 +186,10 @@ export const validateEmployeeInput = (input, { knownDepartments, departments } =
   if (!role || role.length > 80) {
     throw employeeError("Employee role is required and must be 80 characters or fewer.");
   }
-  if (!department || department.length > 100) {
+  if ((!department && !allowNoDepartment) || department.length > 100) {
     throw employeeError("Employee department is required and must be 100 characters or fewer.");
   }
-  const departmentName = resolveDepartment(department, knownDepartments, departments);
+  const departmentName = department && resolveDepartment(department, knownDepartments, departments);
   if (!status || !["Active", "Not Active", "Archived"].includes(status)) {
     throw employeeError("Employee status is required. Accepted values: 'Active', 'active', 'Not Active', 'inactive', or 'Archived'.");
   }
@@ -788,8 +789,8 @@ export const parseEmployeeCsv = (csvContent) => {
   return rows;
 };
 
-export const buildNewEmployeeRecord = (input, { id, createdAt }) => {
-  const employee = validateEmployeeInput(input);
+export const buildNewEmployeeRecord = (input, { id, createdAt, allowNoDepartment = false }) => {
+  const employee = validateEmployeeInput(input, { allowNoDepartment });
   return {
     id,
     ...employee,

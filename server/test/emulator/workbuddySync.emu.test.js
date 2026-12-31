@@ -61,9 +61,28 @@ test("an existing employee is linked by email, a new one is added, and repeats a
   assert.deepEqual([quin.workbuddy.externalId, quin.joiningDate, quin.designation, quin.role], ["wb-quin", "2026-06-01", "Writer", "Employee"]);
   const nila = (await firestore.collection("employees").where("workbuddy.externalId", "==", "wb-nila").get()).docs[0].data();
   assert.deepEqual([nila.role, nila.status, nila.uid], ["Employee", "Active", undefined]);
-  const bad = await send("employees", { employees: [person({ externalId: "wb-x", email: "x@example.test", department: null })] });
+  const bad = await send("employees", { employees: [person({ externalId: "wb-x", email: "not-an-email" })] });
   assert.equal(bad.failed.length, 1);
-  assert.match(bad.failed[0].reason, /department/i);
+});
+
+test("a person without a department, or with one HRMS does not list, is added for HR to assign", async () => {
+  const items = [
+    person({ externalId: "wb-none", name: "Noor Nodept", email: "noor@example.test", department: "" }),
+    person({ externalId: "wb-odd", name: "Odd Dept", email: "odd@example.test", department: "Space Station" }),
+  ];
+  const added = await send("employees", { employees: items });
+  assert.deepEqual([added.saved, added.failed], [2, []]);
+  const found = async (id) => (await firestore.collection("employees").where("workbuddy.externalId", "==", id).get()).docs[0];
+  const none = await found("wb-none");
+  assert.deepEqual([none.data().department, (await found("wb-odd")).data().department], ["", ""]);
+  // HR chooses one, and a later send leaves it alone.
+  await updateUserService(none.id, { department: "Admin" }, "Hana Admin");
+  await send("employees", { employees: [{ ...items[0], department: "SEO" }] });
+  assert.equal((await found("wb-none")).data().department, "Admin");
+  // WorkBuddy setting a listed one fills a department nobody chose.
+  await send("employees", { employees: [{ ...items[1], department: "seo" }] });
+  assert.equal((await found("wb-odd")).data().department, "SEO");
+  for (const id of ["wb-none", "wb-odd"]) await (await found(id)).ref.delete();
 });
 
 test("WorkBuddy's later changes apply, but not over what HR changed", async () => {
