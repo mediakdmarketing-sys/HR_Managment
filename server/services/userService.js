@@ -44,6 +44,17 @@ export const getUsersService = async (page = 1, limit = 10, role = "all") => {
   return { users: users.slice(start, start + limit), total, page, totalPages: Math.ceil(total / limit) };
 };
 
+export const keepAfterWorkbuddyRemovalService = async (id, actor) => {
+  const reference = employeeCollection.doc(id);
+  const snapshot = await reference.get();
+  if (!snapshot.exists) return null;
+  const removal = snapshot.data().workbuddyRemoval;
+  if (removal) {
+    await reference.update({ workbuddyRemoval: { ...removal, decision: "kept", decidedBy: actor?.name || actor?.id || "HR", decidedAt: new Date().toISOString() } });
+  }
+  return toEmployee(await reference.get());
+};
+
 export const getEmployeeOptionsService = async () => {
   const snapshot = await employeeCollection.get();
   const employees = snapshot.docs.map(toEmployee);

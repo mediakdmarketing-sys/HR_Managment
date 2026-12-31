@@ -91,7 +91,16 @@ const departmentOf = async (sent) => {
   return canonicalDepartment(sent.department, inUse, await readDepartmentNames(firestore)) || "";
 };
 
+// Deleted in WorkBuddy. Nothing is removed or changed here: HR is asked on the Employees page.
+const noteRemoval = async (item) => {
+  const employee = await linkedTo(externalIdOf(item));
+  if (!employee || employee.workbuddyRemoval || employee.status === "Archived") return;
+  const removedAt = new Date(instant(item.removedAt, "removedAt")).toISOString();
+  await employees.doc(employee.id).update({ workbuddyRemoval: { removedAt, decision: "" } });
+};
+
 const saveEmployee = async (item) => {
+  if (text(item.status).toLowerCase() === "removed") return noteRemoval(item);
   const sent = sentEmployee(item);
   let employee = await linkedTo(sent.externalId);
   if (!employee) {
@@ -99,7 +108,8 @@ const saveEmployee = async (item) => {
     if (byEmail.length > 1) throw refuse("This email matches more than one HRMS employee. HR must check.");
     if (byEmail.length) {
       employee = { id: byEmail[0].id, ...byEmail[0].data() };
-      if (employee.workbuddy) throw refuse("This email belongs to an employee linked to another WorkBuddy account.");
+      // Made again in WorkBuddy after being deleted there: the same person, under a new id.
+      if (employee.workbuddy && !employee.workbuddyRemoval) throw refuse("This email belongs to an employee linked to another WorkBuddy account.");
     }
   }
   if (!employee) {
@@ -115,7 +125,7 @@ const saveEmployee = async (item) => {
   if (isDeepStrictEqual(employee.workbuddy, sent)) return;
   const changes = changesFor(employee, sent, await departmentOf(sent));
   if (Object.keys(changes).length) await updateUserService(employee.id, changes, ACTOR.name, { actor: ACTOR });
-  await employees.doc(employee.id).update({ workbuddy: sent });
+  await employees.doc(employee.id).update({ workbuddy: sent, ...(employee.workbuddyRemoval ? { workbuddyRemoval: null } : {}) });
 };
 
 /* ---------- Leave ---------- */

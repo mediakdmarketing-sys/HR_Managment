@@ -8,6 +8,7 @@ import UserLayout from "../layouts/UserLayout";
 import BackButton from "../components/ui/BackButton";
 import {
   updateUser,
+  keepAfterWorkbuddyRemoval,
   createUser,
   saveEmployeePhoto,
   disableUser,
@@ -504,6 +505,18 @@ function Employees() {
     }
   };
 
+  // Deleted in WorkBuddy and not yet answered here. Nothing is removed until HR says so.
+  const removedInWorkbuddy = employees.filter((employee) => employee.status !== "Archived" && employee.workbuddyRemoval && !employee.workbuddyRemoval.decision);
+  const keepEmployee = async (employee) => {
+    try {
+      const response = await keepAfterWorkbuddyRemoval(employee.id);
+      setEmployees((current) => current.map((item) => (item.id === employee.id ? response.data.data : item)));
+      toast.success(`${employee.name} stays in HRMS`, { theme: "dark" });
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not save.", { theme: "dark" });
+    }
+  };
+
   const updateForm = (event) => {
     const { name, value } = event.target;
     setForm((currentForm) => {
@@ -691,6 +704,32 @@ function Employees() {
       <div className="space-y-6">
         <BackButton />
         <PageHeader title="Employee Management" description="Search, filter and manage your employee directory." />
+
+        {removedInWorkbuddy.length > 0 && (
+          <section role="alert" className="rounded-2xl bg-red-50 p-5 ring-1 ring-red-200">
+            <p className="flex items-center gap-2 text-sm font-semibold text-red-800">
+              <AlertTriangle size={18} />
+              Removed from WorkBuddy. Remove from HRMS too?
+            </p>
+            <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+              {removedInWorkbuddy.map((employee) => (
+                <li key={employee.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-2 text-sm text-slate-700">
+                  <span><span className="font-semibold">{employee.name}</span> · {employee.email}</span>
+                  {canAddEmployee && (
+                    <span className="flex gap-2">
+                      <button type="button" onClick={() => setManaging({ employee, action: "delete" })} className="rounded-xl bg-red-600 px-3 py-2 font-semibold text-white hover:bg-red-700">
+                        Remove from HRMS
+                      </button>
+                      <button type="button" onClick={() => keepEmployee(employee)} className="rounded-xl border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50">
+                        Keep in HRMS
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {withoutDepartment.length > 0 && (
           <section role="alert" className="rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200">

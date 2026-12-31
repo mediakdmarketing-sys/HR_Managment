@@ -39,6 +39,7 @@ export const getEmployeeOptions = () => axios.get(`${API}/options`);
 export const updateUser = (id, userData) => axios.patch(`${API}/${id}`, userData);
 
 export const disableUser = (id) => axios.patch(`${API}/${id}/disable`);
+export const keepAfterWorkbuddyRemoval = (id) => axios.post(`${API}/${id}/keep-after-workbuddy-removal`);
 // Full account number; the server requires a recently confirmed password.
 export const getAccountNumber = (id) => axios.get(`${API}/${id}/account-number`);
 export const getProfilePhoto = (id) => axios.get(`${API}/${id}/photo`);

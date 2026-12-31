@@ -270,6 +270,18 @@ const photoError = (res, error, fallback) => {
 };
 const performer = (user) => user?.name || user?.email || "HR";
 
+// HR's answer to "removed in WorkBuddy, remove here too?" when the answer is no.
+export const keepAfterWorkbuddyRemoval = async (req, res) => {
+  try {
+    const user = await userService.keepAfterWorkbuddyRemovalService(req.params.id, actorOf(req));
+    if (!user) return res.status(404).json({ success: false, message: "Employee not found" });
+    return res.status(200).json({ success: true, data: forViewer(user, req.user) });
+  } catch (error) {
+    console.error("Could not record the decision about a removed employee:", error.message);
+    return res.status(500).json({ success: false, message: "Could not save. Please try again." });
+  }
+};
+
 export const getProfilePhoto = async (req, res) => {
   try {
     const photo = await userService.getProfilePhotoService(req.params.id);

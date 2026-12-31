@@ -19,6 +19,7 @@ import {
   readEmploymentEnd,
   saveEmploymentEnd,
   listEmployeeDocuments,
+  keepAfterWorkbuddyRemoval,
   uploadEmployeeDocument,
   deleteEmployeeDocument,
   downloadEmployeeDocument,
@@ -63,6 +64,7 @@ router.patch("/:id", editsEmployees, updateUser);
 router.get("/:id/employment-end", readEmploymentEnd);
 router.put("/:id/employment-end", managesAccounts, saveEmploymentEnd);
 router.patch("/:id/disable", managesAccounts, disableUser);
+router.post("/:id/keep-after-workbuddy-removal", managesAccounts, keepAfterWorkbuddyRemoval);
 
 // Identity Documents
 router.use("/:id/identity", identityDocRoute);

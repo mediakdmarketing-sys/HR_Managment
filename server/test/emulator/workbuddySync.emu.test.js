@@ -218,3 +218,22 @@ test("a shift that has not happened yet is refused", async () => {
   assert.match(sent.failed[0].reason, /future/);
   assert.equal(await count("attendanceRecords"), before);
 });
+
+test("a person deleted in WorkBuddy is only marked, for HR to decide", async () => {
+  const { keepAfterWorkbuddyRemovalService } = await import("../../services/userService.js");
+  const gone = (id) => ({ externalId: id, status: "removed", removedAt: "2027-08-01T10:00:00Z" });
+  await send("employees", { employees: [person({ externalId: "wb-gone", name: "Gale Gone", email: "gale@example.test" })] });
+  const find = async () => (await firestore.collection("employees").where("email", "==", "gale@example.test").get()).docs[0];
+  const reply = await send("employees", { employees: [gone("wb-gone"), gone("wb-never-sent")] });
+  assert.deepEqual([reply.saved, reply.failed], [2, []]);
+  const marked = (await find()).data();
+  assert.deepEqual([marked.status, marked.workbuddyRemoval], ["Active", { removedAt: "2027-08-01T10:00:00.000Z", decision: "" }]);
+  // "Keep" is remembered, and sending the removal again does not ask again.
+  await keepAfterWorkbuddyRemovalService((await find()).id, HR);
+  await send("employees", { employees: [gone("wb-gone")] });
+  assert.equal((await find()).data().workbuddyRemoval.decision, "kept");
+  // Made again in WorkBuddy with the same email: linked to the same HRMS employee.
+  const again = await send("employees", { employees: [person({ externalId: "wb-gone-2", name: "Gale Gone", email: "gale@example.test" })] });
+  assert.deepEqual([again.saved, (await find()).data().workbuddy.externalId, (await find()).data().workbuddyRemoval], [1, "wb-gone-2", null]);
+  await (await find()).ref.delete();
+});
