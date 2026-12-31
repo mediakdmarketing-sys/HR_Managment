@@ -16,14 +16,21 @@ export const getUsers = (
 
 };
 
+// Lets the leave link card look again as soon as someone is added.
+const announce = (response) => {
+  window.dispatchEvent(new Event("employees:changed"));
+  return response;
+};
+
 export const createUser = (userData) => {
-  return axios.post(API, userData);
+  return axios.post(API, userData).then(announce);
 };
 
 // `joiningDateSource` is the one common source for every joining date in the file (3A.2); `fileName`
 // is recorded in the audit trail (the name only, never the contents).
 export const importEmployeesCsv = (content, { dryRun = false, joiningDateSource, fileName } = {}) =>
-  axios.post(`${API}/import`, { content, ...(dryRun ? { dryRun: true } : {}), ...(joiningDateSource ? { joiningDateSource } : {}), ...(fileName ? { fileName } : {}) });
+  axios.post(`${API}/import`, { content, ...(dryRun ? { dryRun: true } : {}), ...(joiningDateSource ? { joiningDateSource } : {}), ...(fileName ? { fileName } : {}) })
+    .then((response) => (dryRun ? response : announce(response)));
 
 export const getUserById = (id) => axios.get(`${API}/${id}`);
 

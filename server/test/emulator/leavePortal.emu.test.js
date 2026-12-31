@@ -29,6 +29,8 @@ beforeEach(async () => {
   await firestore.collection("employees").doc("L1").set(person("Sam Lead", { role: "Team Lead" }));
   await firestore.collection("employees").doc("L2").set(person("Sam Lead", { role: "Team Lead" }));
   sent.links.length = 0;
+  await firestore.collection("employees").doc("HR1").set(person("Hana Admin", { role: "HR" }));
+  await firestore.collection("employees").doc("HR2").set(person("Old Admin", { role: "HR", status: "Archived" }));
   sent.codes.length = 0;
 });
 
@@ -43,7 +45,12 @@ test("[emulator] link, code, request, overlap, approval by the assigned lead onl
   assert.equal(result.status, "Pending");
   const [stored] = await all("leaveRequests");
   assert.deepEqual([stored.employeeId, stored.days, stored.sourceType, stored.status, stored.verification.method], ["EX1", 2, "employee_portal", "Pending", "email link and one-time code"]);
+  // Every active HR is told once; nobody else is, and a refused duplicate adds nothing.
+  const notices = await all("notifications");
+  assert.deepEqual(notices.map((notice) => [notice.recipientEmployeeId, notice.type]), [["HR1", "leave_submitted"]]);
+  assert.match(notices[0].message, /^Quin Clean requested Personal Leave/);
   await assert.rejects(portal.submit(session, body), { statusCode: 409 });
+  assert.equal((await all("notifications")).length, 1);
   await assert.rejects(portal.submit(session, { ...body, startDate: `${YEAR}-03-10`, endDate: `${YEAR}-03-11` }), { statusCode: 409 });
 
   const id = (await firestore.collection("leaveRequests").get()).docs[0].id;

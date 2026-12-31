@@ -1,3 +1,4 @@
+import { notifyHrOfLeaveRequest } from "./leaveNotices.js";
 import { flagPayrollReview } from "./payrollReviewFlags.js";
 import { approverIdOf } from "../utils/leaveApprover.js";
 import { firestore, storageBucket } from "../config/firebase.js";
@@ -297,7 +298,7 @@ export const createLeaveRequest = async ({
 // A request sent from the employee's own leave page. The same checks as any other request; always Pending.
 export const submitPortalLeave = async ({ employeeId, type, startDate, endDate, reason, verification }) => {
   const { employees: employeeRecords, policies } = await loadLeaveRequestCreationData();
-  return createValidatedLeaveRequest({
+  const request = await createValidatedLeaveRequest({
     input: { employeeId, type, startDate, endDate, reason },
     employees: employeeRecords,
     policies,
@@ -305,6 +306,8 @@ export const submitPortalLeave = async ({ employeeId, type, startDate, endDate, 
     sourceName: "Employee leave page",
     createRequestIfAbsent: (candidate) => createRequestIfAbsent({ ...candidate, verification }, employeeId),
   });
+  await notifyHrOfLeaveRequest(request, employeeRecords.find((person) => person.id === employeeId)?.name);
+  return request;
 };
 
 // A check of the file that saves nothing: the same rules as the import, against what is already

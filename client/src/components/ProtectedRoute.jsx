@@ -4,6 +4,7 @@ import { clearSession, getRole, getUser, isLoggedIn } from "../utils/auth";
 import { getSessionUser } from "../api/authApi";
 import { applyUserZone } from "../utils/userTime";
 import DailyLinkReminder from "./DailyLinkReminder";
+import NewLeaveLinksPrompt from "./NewLeaveLinksPrompt";
 import { Loading } from "./ui/Loader";
 
 // The token this page load has already had confirmed by the server (one check per sign-in).
@@ -88,6 +89,7 @@ const ProtectedRoute = ({ roles }) => {
     <>
       <Outlet />
       {getRole() === "HR" && <DailyLinkReminder />}
+      {getRole() === "HR" && <NewLeaveLinksPrompt />}
     </>
   );
 };
