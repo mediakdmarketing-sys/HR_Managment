@@ -33,9 +33,13 @@ export const MORE = {
     buttons: [["Unlock to edit", "Asks your password before changing the bank account number."], ["View Doc", "Opens an identity document."], ["Save photo / Remove photo", "Changes the employee's picture."], ["New Report / Upload link", "Adds a monthly work report, or makes a link for the employee to send one."], ["Submit for Review", "Sends a report you added to be reviewed."], ["Reopen for correction", "Lets a reviewed report be corrected."]],
   },
   "employee-archive": { buttons: [["Archive instead", "Keeps every record. It can be undone."], ["Delete selected data", "You choose exactly what to remove."], ["Delete all eligible data", "Removes photo, personnel documents and notifications, and switches off sign-in."]] },
-  "attendance-daily": { buttons: [["Record decision", "Saves what really happened when a record has a conflict."], ["Apply Changes to Other Dates", "Copies your change to other days you pick."], ["Review changes", "Shows old and new values before saving."]] },
+  "attendance-daily": {
+    steps: [{ title: "Add a company holiday", items: ["Open “Company holidays” below the attendance table.", "Choose the date and give it a name.", "Press “Add holiday”."], result: "The day is paid to employees who have completed 3 months, like the fixed holidays. Payrolls already paid do not change; unpaid saved ones must be saved again." }],
+    buttons: [["Record decision", "Saves what really happened when a record has a conflict."], ["Apply Changes to Other Dates", "Copies your change to other days you pick."], ["Review changes", "Shows old and new values before saving."], ["Add holiday", "Adds a paid company holiday."], ["Remove", "Takes a company holiday away, after you confirm."]],
+    rules: ["A day marked “WorkBuddy” came from WorkBuddy. “HR adjusted” means HRMS keeps your values, and what WorkBuddy sent stays visible when you open the day."],
+  },
   "attendance-monthly": { buttons: [["Add Attendance Manually", "Adds a day that has no record."]] },
-  "leave-requests": { rules: ["When an employee sends a request from their leave page, every active HR gets a notification."] },
+  "leave-requests": { rules: ["When an employee sends a request from their leave page, every active HR gets a notification.", "Leave marked “WorkBuddy” was approved there. “Company Vacation” counts as the paid holidays of the company policy; every other WorkBuddy leave is unpaid."] },
   "leave-links": {
     steps: [{ title: "Send links to new employees", items: ["After you add or import employees, a card appears in the corner.", "Press “Create and send” and check the names.", "Confirm. Or press “Later”."], result: "Each person who may use the leave page gets their link by email. Nothing is sent until you confirm." }],
     rules: ["A link does not expire by date. It stops when you revoke it, or when the person is inactive, archived or past their last working day."],
@@ -45,6 +49,7 @@ export const MORE = {
   },
   "payroll": {
     buttons: [["Use attendance counts","Goes back to the day counts from attendance."], ["Record stage 1 / 2","When leave and attendance disagree: first say whether the attendance is genuine, then what the day finally was."], ["Use attendance hours", "Goes back to the hours from attendance."], ["Add correction", "Adds or takes away an amount, with a reason."], ["Mark Paid", "Records a payment you already made at the bank."], ["Show only these", "Lists the payrolls that need review."], ["WhatsApp", "Shares with the employee on WhatsApp."]],
+    rules: ["“Check readiness” lists working days with no attendance. They count as unpaid, so check them before saving.", "“Earned so far” is the part of the salary for working days up to today. It is an estimate, not a payment."],
   },
   "salary-confirmation": { buttons: [["Cancel request", "Stops a statement you sent."]] },
   "letters": { buttons: [["Move to Contract Renewals / Move to original contracts", "Puts a contract in the right list."], ["Add image / Make default", "Adds a logo or signature and uses it from now on."], ["Open as issued", "Shows a letter as it was when made."]] },

@@ -16,6 +16,7 @@ import attendanceRoute from "./routes/attendance.route.js";
 import aiRoute from "./routes/ai.route.js";
 import recruitmentRoute from "./routes/recruitment.route.js";
 import whatsappWebhookRoute from "./routes/whatsappWebhook.route.js";
+import integrationRoute from "./routes/integration.route.js";
 import workReportRoute from "./routes/workReport.route.js";
 import reportUploadRoute from "./routes/reportUpload.route.js";
 import assessmentRoute from "./routes/assessment.route.js";
@@ -73,6 +74,8 @@ app.use(auditChanges());
 app.get("/api/health", (req, res) => res.json({ success: true }));
 // Before express.json(): the WhatsApp webhook verifies a signature over the raw body.
 app.use("/api/webhooks/whatsapp", whatsappWebhookRoute);
+// WorkBuddy's sync carries its own shared key and reads its own body.
+app.use("/api/integration", integrationRoute);
 // Monthly report upload links need no session; the route limits how often and how much it reads.
 app.use("/api/report-upload", reportUploadRoute);
 // Candidate assessment links need no session either; same rules (routes/assessment.route.js).

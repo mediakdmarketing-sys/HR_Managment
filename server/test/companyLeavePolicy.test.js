@@ -87,3 +87,13 @@ test("payroll pays worked days, the fixed holiday and two cultural holidays; oth
   const saved = await payroll.saveRecord("old", "2026-12", { bonus: 0 }, HR);
   assert.deepEqual([saved.total, saved.payableHours], [4500, 45]);
 });
+
+test("a holiday HR added is paid like the fixed ones, only after 3 completed months", async () => {
+  const { holidaysIn: inMonth, classifyLeave: classify } = await import("../utils/leaveEntitlement.js");
+  const companyDays = { "2027-03-08": "Office closed" };
+  assert.deepEqual(inMonth("2027-03", "2026-12-08", undefined, companyDays), [{ date: "2027-03-08", name: "Office closed" }]);
+  assert.deepEqual(inMonth("2027-03", "2026-12-09", undefined, companyDays), []);
+  const request = { id: "r", status: "Approved", type: "Personal Leave", startDate: "2027-03-08", endDate: "2027-03-08", days: 1 };
+  assert.equal(classify({ requests: [request], joiningDate: "2026-12-08", companyDays })[0].paid, true);
+  assert.equal(classify({ requests: [request], joiningDate: "2026-12-09", companyDays })[0].paid, false);
+});

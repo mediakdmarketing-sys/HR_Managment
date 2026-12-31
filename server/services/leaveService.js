@@ -5,6 +5,7 @@ import { firestore, storageBucket } from "../config/firebase.js";
 import { LEAVE_TYPES, isCulturalLeave } from "../utils/leavePolicy.js";
 import { officialToday } from "../utils/officialTime.js";
 import { allocationFor } from "../utils/leaveEntitlement.js";
+import { companyDaysFrom, companyHolidays } from "./companyHolidayService.js";
 import {
   createValidatedLeaveRequest,
   findOverlappingLeave,
@@ -22,9 +23,9 @@ const employees = firestore.collection("employees");
 const notifications = firestore.collection("notifications");
 
 const rowsOf = (snapshot) => snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
-const allocationOf = (request, employee, leaveSnapshot) => ({
+const allocationOf = (request, employee, leaveSnapshot, holidaySnapshot) => ({
   employeeId: employee.id,
-  ...allocationFor({ request, requests: rowsOf(leaveSnapshot), joiningDate: employee.joiningDate || "" }),
+  ...allocationFor({ request, requests: rowsOf(leaveSnapshot), joiningDate: employee.joiningDate || "", companyDays: companyDaysFrom(holidaySnapshot) }),
 });
 
 const httpError = (statusCode, message) =>
@@ -64,15 +65,16 @@ export const getLeaveAllocationPreview = async (id, reviewer) => {
     throw httpError(409, "Only pending leave requests can be previewed.");
   }
 
-  const [employee, leaveSnapshot] = await Promise.all([
+  const [employee, leaveSnapshot, holidaySnapshot] = await Promise.all([
     employeeById(request.employeeId),
     leaves.where("employeeId", "==", request.employeeId).get(),
+    companyHolidays.get(),
   ]);
   if (!employee) throw httpError(404, "Employee not found");
   if (!canReviewRequest(request, employee, reviewer, await approverFor(employee))) return null;
   checkAdvanceApproval(request);
 
-  return { employeeName: employee.name || "", ...allocationOf(request, employee, leaveSnapshot) };
+  return { employeeName: employee.name || "", ...allocationOf(request, employee, leaveSnapshot, holidaySnapshot) };
 };
 
 const serialize = (snapshot, employee) => ({
@@ -427,7 +429,7 @@ export const updateLeaveStatus = async (
     if (status === "Approved") {
       checkAdvanceApproval(currentRequest);
       const leaveSnapshot = await transaction.get(leaves.where("employeeId", "==", currentRequest.employeeId));
-      allocation = allocationOf(currentRequest, employee, leaveSnapshot);
+      allocation = allocationOf(currentRequest, employee, leaveSnapshot, await transaction.get(companyHolidays));
 
       if (expectedAllocation) {
         const expectedPaidDays = Number(expectedAllocation.paidDays);

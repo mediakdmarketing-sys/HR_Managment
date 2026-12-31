@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../components/ui/PageHeader";
 import UserLayout from "../layouts/UserLayout";
 import BackButton from "../components/ui/BackButton";
-import { getAttendanceRecords } from "../api/attendanceApi";
+import { getAttendanceRecords, getCompanyHolidays } from "../api/attendanceApi";
+import CompanyHolidays from "../components/attendance/CompanyHolidays";
 import { getUsers } from "../api/userApi";
 import DailyAttendance from "../components/attendance/DailyAttendance";
 import MonthlyAttendance from "../components/attendance/MonthlyAttendance";
@@ -45,6 +46,12 @@ function Attendance() {
   const [loadError, setLoadError] = useState("");
   const [directory, setDirectory] = useState({ employees: [], error: "" });
   const [attempt, setAttempt] = useState(0);
+  const [calendar, setCalendar] = useState({ holidays: [], fixed: [] });
+  // Holidays are extra information: the page works without them.
+  const loadHolidays = useCallback(() => getCompanyHolidays()
+    .then((response) => { const data = response.data?.data; if (Array.isArray(data?.holidays)) setCalendar(data); })
+    .catch(() => {}), []);
+  useEffect(() => { loadHolidays(); }, [loadHolidays, attempt]);
   const retryLoad = () => {
     setIsLoading(true);
     setLoadError("");
@@ -88,7 +95,7 @@ function Attendance() {
     return () => { active = false; };
   }, [attempt]);
 
-  const shared = { records, employees: directory.employees, isLoading, loadError, onImported: reload, onChanged: changed, revision, zone };
+  const shared = { records, holidays: calendar.holidays, employees: directory.employees, isLoading, loadError, onImported: reload, onChanged: changed, revision, zone };
 
   return (
     <UserLayout>
@@ -136,6 +143,8 @@ function Attendance() {
         ) : (
           <DailyAttendance {...shared} />
         )}
+
+        <CompanyHolidays holidays={calendar.holidays} fixed={calendar.fixed} onChanged={loadHolidays} />
 
         <details className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-200/70" data-testid="pending-decisions">
           <summary className="cursor-pointer font-semibold text-slate-700">Rules waiting for HR confirmation ({PENDING_DECISIONS.length})</summary>

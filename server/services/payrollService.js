@@ -18,6 +18,7 @@ import { createPayrollReadinessService, startDateOf } from "./payrollReadinessSe
 import { createPayRateService, PAY_RATES_COLLECTION, rateOn } from "./payRateService.js";
 import { cleanVerification } from "../utils/payrollReview.js";
 import { classifyLeave, holidaysIn } from "../utils/leaveEntitlement.js";
+import { companyDaysFrom, companyHolidays } from "./companyHolidayService.js";
 import { officialToday } from "../utils/officialTime.js";
 import { buildStatement, statementProblem } from "../utils/salaryStatement.js";
 import { confirmationHold, confirmationSummary, CONFIRMATIONS } from "./salaryConfirmationService.js";
@@ -58,30 +59,31 @@ const attendanceOf = async (employeeId, read = (query) => query.get()) =>
   (await read(attendanceRecords.where("employeeId", "==", employeeId))).docs.map((doc) => doc.data());
 // One employee's month as payroll pays it: attendance, then the paid leave of the company leave policy.
 const REAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const sheetOf = ({ employee, attendance, requests, contracts }, period) => {
+const sheetOf = ({ employee, attendance, requests, contracts, companyDays = {} }, period) => {
   const start = startDateOf(employee, contracts);
   const joiningDate = start.state === "known" ? start.date : "";
   const lastWorking = String(employee.lastWorkingDate || "").trim();
   const paidLeave = {};
   const unpaidLeave = [];
-  for (const row of classifyLeave({ requests, joiningDate })) {
+  for (const row of classifyLeave({ requests, joiningDate, companyDays })) {
     if (!row.date.startsWith(period)) continue;
     if (row.paid) paidLeave[row.date] = { fraction: row.fraction, name: row.reason };
     else unpaidLeave.push(row.date);
   }
-  for (const holiday of holidaysIn(period, joiningDate)) paidLeave[holiday.date] = { fraction: 1, name: `Paid holiday: ${holiday.name}.` };
+  for (const holiday of holidaysIn(period, joiningDate, undefined, companyDays)) paidLeave[holiday.date] = { fraction: 1, name: `Paid holiday: ${holiday.name}.` };
   return attendanceSheetOf(attendance, period, {
     paidLeave, unpaidLeave, today: officialToday(), startDate: joiningDate, endDate: REAL_DATE.test(lastWorking) ? lastWorking : "",
   });
 };
 const sheetFor = async (employeeId, period, attendance, read = (query) => query.get()) => {
-  const [employee, requests, contracts] = await Promise.all([
+  const [employee, requests, contracts, holidays] = await Promise.all([
     read(employees.doc(employeeId)),
     read(leaveRequests.where("employeeId", "==", employeeId)),
     read(employmentContracts.where("partyType", "==", "employee").where("partyId", "==", employeeId)),
+    read(companyHolidays),
   ]);
   return sheetOf({
-    employee: employee.data() || {}, attendance,
+    employee: employee.data() || {}, attendance, companyDays: companyDaysFrom(holidays),
     requests: requests.docs.map((doc) => ({ ...doc.data(), id: doc.id })),
     contracts: contracts.docs.map((doc) => ({ ...doc.data(), id: doc.id })),
   }, period);

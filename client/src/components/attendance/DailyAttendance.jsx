@@ -17,12 +17,13 @@ import { toast } from "../../utils/toast";
 import { ActionCell, ArchivedTag, isArchived, peopleOf, SelectBox, CalculatedResult, cardClassName, ClockTime, CompactResult, fieldClassName, ProductiveHours, ReviewStatus, showDuration, sourceValues, Status, TableHeader } from "./shared";
 import { userToday } from "../../utils/userTime.js";
 import { Loading } from "../ui/Loader";
+import { WorkbuddyTag } from "./WorkbuddyInfo";
 
 const MAX_SELECTED = 200;
 const COLUMNS = ["Employee", "Date", "Clock In", "Clock Out", "HR Status", "Hours", "Break", "Productive Hours", "Result", "Shortfall", "Review Status", "Actions"];
 
 // One day, every employee. `zone` only changes how times are shown.
-function DailyAttendance({ records, employees, isLoading, loadError, onImported, onChanged, revision, zone }) {
+function DailyAttendance({ records, holidays = [], employees, isLoading, loadError, onImported, onChanged, revision, zone }) {
   const [openRecord, setOpenRecord] = useState("");
   const [deleting, setDeleting] = useState(null);
   const [selection, setSelection] = useState([]);
@@ -39,6 +40,7 @@ function DailyAttendance({ records, employees, isLoading, loadError, onImported,
     () => records.filter((record) => record.date === date).sort((a, b) => String(a.employeeName).localeCompare(String(b.employeeName))),
     [records, date],
   );
+  const holiday = holidays.find((item) => item.date === date);
   const departments = [...new Set(ofDay.map((record) => record.department).filter(Boolean))].sort();
   const shown = useMemo(
     () => ofDay.filter((record) => (department === "All departments" || record.department === department) && (status === "All statuses" || record.attendanceStatus === status)),
@@ -85,6 +87,7 @@ function DailyAttendance({ records, employees, isLoading, loadError, onImported,
           <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={fieldClassName} />
         </label>
         {date && <p className="mt-2 text-sm text-slate-500">{weekdayName(date)}, {date} · {ofDay.length} record(s)</p>}
+        {holiday && <p className="mt-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800" data-testid="holiday-note">Company holiday: {holiday.name}. Paid after 3 completed months. No attendance is expected.</p>}
         <p className="mt-1 text-xs text-slate-500" data-testid="time-zone-note">Dates are New York working days. Times are shown in {timeZoneLabel(zone)}.</p>
         <ul className="mt-3 flex flex-wrap gap-2" aria-label="Records by status">
           {ATTENDANCE_STATUSES.map((name) => (
@@ -136,7 +139,7 @@ function DailyAttendance({ records, employees, isLoading, loadError, onImported,
                         <SelectBox checked={selected.includes(record.id)} onChange={() => toggle(record.id)} label={`Select ${record.employeeName || record.employeeId}, ${record.date}`} />
                         <EmployeeAvatar id={record.employeeId} name={record.employeeName || record.name} />
                         <span>
-                          <span className="block font-semibold text-slate-800">{record.employeeName || record.name || "—"}{archivedIds.has(record.employeeId) && <ArchivedTag />}</span>
+                          <span className="block font-semibold text-slate-800">{record.employeeName || record.name || "—"}{archivedIds.has(record.employeeId) && <ArchivedTag />}<WorkbuddyTag record={record} /></span>
                           <span className="block text-xs text-slate-500">{record.employeeId}</span>
                           <span className="block text-xs text-slate-500">{record.department || "—"}</span>
                           <CompactResult calculation={record.calculation} />

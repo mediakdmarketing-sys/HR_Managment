@@ -1,7 +1,7 @@
 // A saved, unpaid payroll whose attendance, leave, salary or rate changed stays "review required" until
 // HR opens it, checks the latest figures and saves it again - even if the change is later undone.
 // Only the flag is written: no figure is recalculated here, and a Paid record is never touched.
-const WORDS = { attendance: "Attendance", leave: "Leave", salary: "Salary", rate: "Full Day Rate" };
+const WORDS = { attendance: "Attendance", leave: "Leave", salary: "Salary", rate: "Full Day Rate", holiday: "Company holidays" };
 const KEPT = 20;
 
 export const reviewReason = (changes) => {

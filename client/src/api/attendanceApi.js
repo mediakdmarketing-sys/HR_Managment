@@ -6,6 +6,9 @@ const attendance = axios.create({ baseURL: `${API_BASE}/attendance` });
 configureApiAuth(attendance);
 
 export const getAttendanceRecords = () => attendance.get("/");
+export const getCompanyHolidays = () => attendance.get("/holidays");
+export const addCompanyHoliday = (body) => attendance.post("/holidays", body);
+export const removeCompanyHoliday = (date) => attendance.delete(`/holidays/${encodeURIComponent(date)}`);
 // `dryRun`: the server checks every row (including duplicates) and saves nothing.
 // `source: "manual"`: HR typed these, so a worked day needs both clock times.
 // `sourceTimeZone`: the zone a file was exported in ("America/New_York", "Asia/Colombo" or

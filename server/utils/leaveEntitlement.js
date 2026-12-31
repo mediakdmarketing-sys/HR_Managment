@@ -52,13 +52,13 @@ const eligibility = (term, joiningDate) => {
   return from ? { from } : { from: "", reason: "No joining date is recorded, so eligibility cannot be checked." };
 };
 
-/** The fixed paid holidays of one month that the employee is eligible for. */
-export const holidaysIn = (month, joiningDate, terms = COMPANY_LEAVE_TERMS) => {
+/** The paid holidays of one month the employee is eligible for: the fixed ones and those HR added. */
+export const holidaysIn = (month, joiningDate, terms = COMPANY_LEAVE_TERMS, companyDays = {}) => {
   const found = [];
   for (const date of datesInMonth(month)) {
     const term = termsOn(terms, date);
-    const holiday = term?.fixedHolidays?.find((item) => item.monthDay === date.slice(5));
-    if (!holiday) continue;
+    const holiday = companyDays[date] ? { name: companyDays[date] } : term?.fixedHolidays?.find((item) => item.monthDay === date.slice(5));
+    if (!term || !holiday) continue;
     const { from } = eligibility(term, joiningDate);
     if (from && date >= from) found.push({ date, name: holiday.name });
   }
@@ -76,7 +76,7 @@ const fractionOf = (request, dates) => {
  * within each calendar year, so the order HR approved the requests in never matters.
  * Returns [{ requestId, type, date, fraction, paid, reason, termsId }].
  */
-export const classifyLeave = ({ requests = [], terms = COMPANY_LEAVE_TERMS, joiningDate = "" }) => {
+export const classifyLeave = ({ requests = [], terms = COMPANY_LEAVE_TERMS, joiningDate = "", companyDays = {} }) => {
   const rows = requests
     .filter((request) => request.status === "Approved")
     .flatMap((request) => {
@@ -95,7 +95,8 @@ export const classifyLeave = ({ requests = [], terms = COMPANY_LEAVE_TERMS, join
     const { from, reason } = eligibility(term, joiningDate);
     if (!from) return unpaid(reason);
     if (row.date < from) return unpaid(`Paid leave starts on ${from}.`);
-    const holiday = (term.fixedHolidays || []).find((item) => item.monthDay === row.date.slice(5));
+    // A holiday HR added counts like the fixed ones, and uses up nothing.
+    const holiday = companyDays[row.date] ? { name: companyDays[row.date] } : (term.fixedHolidays || []).find((item) => item.monthDay === row.date.slice(5));
     if (holiday) return { ...row, paid: true, reason: `Paid holiday: ${holiday.name}.`, termsId: term.id };
     const grant = (term.paidLeave || []).find((item) => normalizeLeavePolicyName(item.leaveType) === normalizeLeavePolicyName(row.type));
     if (!grant) return unpaid(`${row.type || "This"} leave is not paid under the company leave policy.`);
@@ -109,10 +110,10 @@ export const classifyLeave = ({ requests = [], terms = COMPANY_LEAVE_TERMS, join
 };
 
 /** The allocation shown when HR reviews one request (it is classified as if approved). */
-export const allocationFor = ({ request, requests, terms = COMPANY_LEAVE_TERMS, joiningDate, now = new Date().toISOString() }) => {
+export const allocationFor = ({ request, requests, terms = COMPANY_LEAVE_TERMS, joiningDate, companyDays = {}, now = new Date().toISOString() }) => {
   const others = requests.filter((item) => item.id !== request.id);
   // A request still pending is shown as it would be if it were approved now.
-  const rows = classifyLeave({ requests: [...others, { ...request, status: "Approved", reviewedAt: request.reviewedAt || now }], terms, joiningDate });
+  const rows = classifyLeave({ requests: [...others, { ...request, status: "Approved", reviewedAt: request.reviewedAt || now }], terms, joiningDate, companyDays });
   const own = rows.filter((row) => row.requestId === request.id);
   const sum = (list) => Math.round(list.reduce((total, row) => total + row.fraction, 0) * 100) / 100;
   const year = String(request.startDate || "").slice(0, 4);

@@ -11,6 +11,7 @@ import { leaveConflictsOf } from "../utils/leaveConflict.js";
 import { officialToday } from "../utils/officialTime.js";
 import { fromCents, toCents } from "../utils/money.js";
 import { conflictBlocker, conflictDaysOf } from "../utils/attendanceConflict.js";
+import { employeeBankCompletionMissing } from "../utils/employeeDirectory.js";
 import { CONFLICT_BLOCKER, calculatePay } from "./payrollEngine.js";
 
 const REAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -90,12 +91,17 @@ export const createPayrollReadinessService = ({ database, terms, today = current
 
     const [requests, decisions] = await Promise.all(["leaveRequests", "leaveAttendanceDecisions"].map((name) => owned(name, employee.id)));
     const joiningDate = start.state === "known" ? start.date : "";
-    const leaveRows = classifyLeave({ requests, joiningDate }).filter((row) => row.date.startsWith(period));
+    const companyDays = Object.fromEntries((await rows(collection("companyHolidays"))).map((item) => [item.id, item.name || "Company holiday"]));
+    const leaveRows = classifyLeave({ requests, joiningDate, companyDays }).filter((row) => row.date.startsWith(period));
     const leaveConflicts = leaveConflictsOf({ month: period, leaveRows, records: attendance, decisions });
     const openConflicts = leaveConflicts.filter((item) => item.state !== "resolved");
     const worked = new Set(leaveConflicts.filter((item) => item.stage2?.outcome === "worked").map((item) => item.date));
     const leave = {};
-    for (const holiday of holidaysIn(period, joiningDate)) leave[holiday.date] = { paid: true, reason: `Paid holiday: ${holiday.name}.` };
+    for (const holiday of holidaysIn(period, joiningDate, undefined, companyDays)) leave[holiday.date] = { paid: true, reason: `Paid holiday: ${holiday.name}.` };
+    // The office was closed for everyone, so a day not yet paid as a holiday is unpaid, not missing attendance.
+    for (const date of Object.keys(companyDays)) {
+      if (date.startsWith(period) && !leave[date] && !attendance.some((record) => record.date === date)) leave[date] = { paid: false, reason: "Company holiday: paid after 3 completed months." };
+    }
     for (const row of leaveRows) if (!worked.has(row.date) && !leave[row.date]) leave[row.date] = { paid: row.paid, fraction: row.fraction, reason: row.reason };
 
     if (period >= today()) warnings.push({ code: "MONTH_NOT_ENDED", message: "This month has not ended. Attendance and leave recorded later will change the figures." });
@@ -112,9 +118,13 @@ export const createPayrollReadinessService = ({ database, terms, today = current
         const increase = salary.salary.previousAmount === undefined ? 0n : toCents(salary.salary.amount) - toCents(salary.salary.previousAmount);
         if (increase > 0n) calculation.salaryIncrease = { previousSalary: fromCents(toCents(salary.salary.previousAmount)), increment: fromCents(increase), updatedSalary: calculated.salary };
         // A blocked month shows no amount: nothing about it may be acted on.
-        const { days, blockers: engineBlockers, ...figures } = calculated;
+        const { days, blockers: engineBlockers, earnedToDate, ...figures } = calculated;
+        // It changes every day, so it is shown in the preview and never saved with a payroll.
+        delete calculation.earnedToDate;
+        const missing = days.filter((day) => day.effect === "leave_day").map((day) => day.date);
+        if (missing.length) warnings.push({ code: "ATTENDANCE_MISSING", message: `No attendance for ${missing.length} working day(s), so they count as unpaid: ${missing.join(", ")}. Check WorkBuddy sent them before saving.` });
         blockers.push(...engineBlockers.filter((item) => !blockers.some((existing) => existing.code === item.code)));
-        if (blockers.length === 0) preview = figures;
+        if (blockers.length === 0) preview = { ...figures, earnedToDate };
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
         blockers.push({ code: "SALARY_AMOUNT_UNUSABLE", message: "The salary amount has more than two decimals or is not a usable number.", action: "Withdraw this term and enter it again." });
@@ -162,7 +172,19 @@ export const createPayrollReadinessService = ({ database, terms, today = current
       // An archived record without any salary term is not on the payroll at all.
       if (employee.status === "Archived" && (await owned("salaryTerms", employee.id)).length === 0) continue;
       try {
-        results.push(await employeeReadiness(employee, period));
+        const result = await employeeReadiness(employee, period);
+        // Details HR still has to fill in, listed separately from what concerns this month's figures.
+        if (!["paid", "not_employed"].includes(result.state)) {
+          const missing = [];
+          if (!startDateOf(employee, []).date) missing.push("joining date");
+          if (result.blockers.some((item) => /SALARY/.test(item.code))) missing.push("salary");
+          const bank = employeeBankCompletionMissing({ ...employee, accountNumber: employee.accountNumber || employee.accountNumberMasked });
+          if (bank.length) missing.push(`bank details (${bank.join(", ")})`);
+          // Said only once WorkBuddy is in use.
+          if (!employee.workbuddy && employees.some((other) => other.workbuddy)) missing.push("WorkBuddy link");
+          result.missingDetails = missing;
+        }
+        results.push(result);
       } catch (error) {
         // One employee's broken record must not hide everyone else's answer.
         console.error(`Payroll readiness failed for employee ${employee.id}:`, error.message);

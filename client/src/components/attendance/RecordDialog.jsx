@@ -16,6 +16,7 @@ import DateQuestion from "./DateQuestion";
 import { isOpenConflict } from "../../utils/attendanceConflict";
 import { CalculatedResult, payrollMessage, ReviewStatus, showDuration, sourceValues } from "./shared";
 import { formatDateTime } from "../../utils/userTime.js";
+import WorkbuddyOriginal from "./WorkbuddyInfo";
 
 // The stored field behind each of HR's nine columns.
 const FIELD = { Date: "date", Day: "day", "Clock In": "clockIn", "Clock Out": "clockOut", Status: "attendanceStatus", Leave: "leave", Hours: "hoursSource", Break: "breakSource", Productivity: "productiveSource" };
@@ -257,6 +258,7 @@ function RecordDialog({ recordId, records = [], zone = OFFICIAL_TIME_ZONE, onClo
             </div>
             <TimeZoneInfo record={record} zone={zone} />
           </section>
+          <WorkbuddyOriginal record={record} />
           {record.original && (
             <section>
               <h3 className="mb-2 font-semibold text-slate-800">As first saved</h3>

@@ -100,8 +100,14 @@ export const calculatePay = ({ month, salary, records = [], leave = {}, conflict
   let unverifiedSeconds = 0;
   let secondsRounded = false;
   let missingDays = 0;
+  // Seconds paid for the working days up to today, noted when the first later day is reached.
+  let daysToDate = 0;
+  let earnedSeconds = null;
+  const paidSoFar = () => daysToDate * REQUIRED_SECONDS - absentSeconds - unpaidLeaveSeconds - shortSeconds - unverifiedSeconds;
 
   for (const date of workingDates) {
+    if (today && date > today) earnedSeconds ??= paidSoFar();
+    else daysToDate += 1;
     if (openConflicts.has(date)) {
       blockedDates.push(date);
       unverifiedSeconds += REQUIRED_SECONDS;
@@ -146,6 +152,7 @@ export const calculatePay = ({ month, salary, records = [], leave = {}, conflict
     days.push({ date, ...day, ...leaveFields, ...timesOf(byDate.get(date)) });
   }
 
+  earnedSeconds ??= paidSoFar();
   const workingDays = workingDates.length;
   const monthSeconds = toCount(workingDays) * toCount(REQUIRED_SECONDS);
   const absence = shareOfCents(salaryCents, absentSeconds, monthSeconds);
@@ -183,6 +190,8 @@ export const calculatePay = ({ month, salary, records = [], leave = {}, conflict
     additions: added.map((item) => ({ label: item.label, reason: item.reason, amount: fromCents(item.cents) })),
     additionsTotal: fromCents(additionsTotal),
     netPay: fromCents(afterDeductions + additionsTotal),
+    // The part of the salary earned by the working days up to today (additions not included).
+    earnedToDate: fromCents(shareOfCents(salaryCents, today ? earnedSeconds : 0, monthSeconds)),
     blockers: [
       ...(blockedDates.length ? [{ code: CONFLICT_BLOCKER, message: "Approved leave and recorded work disagree and HR has not finished deciding.", action: "Complete both conflict stages.", dates: blockedDates }] : []),
       ...(absentConflicts.length ? [conflictBlocker(absentConflicts)] : []),

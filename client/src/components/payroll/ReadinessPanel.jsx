@@ -57,6 +57,16 @@ export default function ReadinessPanel({ period }) {
         <>
           <ul className="list-disc space-y-0.5 pl-5 text-xs text-slate-600" data-testid="readiness-notices">{shown.notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>
           {counts.length > 0 && <p className="text-sm font-medium text-slate-700" data-testid="readiness-counts">{counts.map(([state, count]) => `${STATE[state]?.[0] || state}: ${count}`).join(" · ")}</p>}
+          {shown.employees.some((employee) => employee.missingDetails?.length) && (
+            <details className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="missing-details">
+              <summary className="cursor-pointer font-semibold">Details still to fill in ({shown.employees.filter((employee) => employee.missingDetails?.length).length} employees)</summary>
+              <ul className="mt-2 space-y-1 text-xs">
+                {shown.employees.filter((employee) => employee.missingDetails?.length).map((employee) => (
+                  <li key={employee.id}><Link to={`/employees/${employee.id}`} className="font-semibold underline">{employee.name || employee.id}</Link>: {employee.missingDetails.join(", ")}</li>
+                ))}
+              </ul>
+            </details>
+          )}
           <ul className="space-y-2">
             {shown.employees.map((employee) => (
               <li key={employee.id} data-testid={`readiness-${employee.id}`} className={`rounded-xl px-4 py-3 text-sm ring-1 ${STATE[employee.state]?.[1] || STATE.paid[1]}`}>
@@ -65,6 +75,7 @@ export default function ReadinessPanel({ period }) {
                   <p className="mt-1">
                     Estimate before HR corrections, not a saved or paid amount: {formatMoney(Number(employee.preview.netPay), employee.preview.currency)} of {formatMoney(Number(employee.preview.salary), employee.preview.currency)}
                     {" "}(absent {employee.preview.absentDays}{employee.preview.unverifiedSeconds > 0 ? `, ${formatDuration(employee.preview.unverifiedSeconds)} with no verified attendance (not paid)` : ""}, short time {formatDuration(employee.preview.shortSeconds)}{employee.preview.secondsRounded ? ", rounded to the whole second" : ""}, deductions {employee.preview.deductions.total})
+                    {employee.preview.earnedToDate != null && <span className="block font-medium" data-testid="earned-to-date">Earned so far (working days up to today): {formatMoney(Number(employee.preview.earnedToDate), employee.preview.currency)}</span>}
                   </p>
                 )}
                 <ul className="mt-1 space-y-0.5 text-xs">

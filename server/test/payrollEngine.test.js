@@ -216,3 +216,11 @@ test("net pay never goes below zero before additions", () => {
   const result = run([], { leave, salary: { amount: "100.01", currency: "LKR" } });
   assert.equal(result.netPay, "0.00");
 });
+
+test("earned so far counts only the working days up to today", () => {
+  // March 2027 has 27 working days; the 1st to the 3rd have passed, one of them without a record.
+  const records = ["2027-03-01", "2027-03-02"].map((date) => ({ date, attendanceStatus: "Present", calculation: { result: "full_day", productiveSeconds: 32400, shortfallSeconds: 0, review: [] } }));
+  const month = { month: "2027-03", salary: { amount: "27000", currency: "LKR" }, records };
+  assert.equal(calculatePay({ ...month, today: "2027-03-04" }).earnedToDate, "2000.00");
+  assert.equal(calculatePay({ ...month, today: "2027-02-28" }).earnedToDate, "0.00");
+});

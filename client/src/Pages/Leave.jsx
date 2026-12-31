@@ -143,12 +143,14 @@ const statusClass = {
   Pending: "bg-amber-100 text-amber-700",
   Approved: "bg-emerald-100 text-emerald-700",
   Rejected: "bg-red-100 text-red-700",
+  Cancelled: "bg-slate-100 text-slate-600",
 };
 
 const leaveSourceLabel = (request) => {
   if (request.sourceType === "google_forms") return "Google Forms";
   if (request.sourceType === "csv") return "CSV import";
   if (request.sourceType === "hr_manual") return "HR entry";
+  if (request.sourceType === "workbuddy") return "WorkBuddy";
   if (request.sourceType === "employee_portal") return "Employee leave page";
   return "Historical";
 };
