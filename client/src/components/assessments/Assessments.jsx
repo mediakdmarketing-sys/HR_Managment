@@ -88,6 +88,36 @@ const Candidates = ({ rows, stages, onOpen }) => {
 
 // The four official screening questionnaires: added only when HR presses the button, for the
 // department and position HR confirms here (a position is matched by its exact job title).
+// One ready-made questionnaire: its name and state first, then where it is used.
+const ReadyCard = ({ title, count, badge, pick, children, ...rest }) => (
+  <li className="rounded-xl border border-slate-200 bg-white p-3" {...rest}>
+    <div className="flex items-start gap-3">
+      {pick}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-slate-800">{title}</p>
+        <p className="text-xs text-slate-500">{count} questions</p>
+      </div>
+      {badge}
+    </div>
+    {children}
+  </li>
+);
+
+const UsedFor = ({ installed }) => (
+  <p className="mt-2 text-xs text-slate-600">Used for: <span className="font-semibold text-slate-700">{installed.position || "Every position"}</span> in <span className="font-semibold text-slate-700">{installed.department}</span></p>
+);
+
+const Targets = ({ name, value, onChange }) => (
+  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+    <label className="text-xs font-semibold text-slate-600">Department
+      <input aria-label={`Department for ${name}`} className={`${select} mt-1 w-full font-normal`} value={value.department} onChange={(event) => onChange({ ...value, department: event.target.value })} />
+    </label>
+    <label className="text-xs font-semibold text-slate-600">Job title
+      <input aria-label={`Job title for ${name}`} className={`${select} mt-1 w-full font-normal`} value={value.position} onChange={(event) => onChange({ ...value, position: event.target.value })} />
+    </label>
+  </div>
+);
+
 const Official = ({ official, onChanged }) => {
   const [targets, setTargets] = useState(() => Object.fromEntries(official.map((item) => [item.key, { department: item.suggested.department, position: item.suggested.position }])));
   const [busy, setBusy] = useState(false);
@@ -115,33 +145,25 @@ const Official = ({ official, onChanged }) => {
     }
   };
   return (
-    <div className="space-y-2 rounded-2xl border border-teal-200 bg-teal-50/40 p-4" data-testid="official-questionnaires">
-      <p className="text-sm font-bold text-slate-800">Official screening questionnaires</p>
-      <p className="text-xs text-slate-600">The four questionnaires from the HR Department, with the wording exactly as supplied. They carry no marks and decide nothing. Confirm the department and the exact job title each is for.</p>
-      {official.map((item) => (
-        <div key={item.key} className="grid items-center gap-2 text-sm sm:grid-cols-[1.4fr_1fr_1.2fr_auto]">
-          <span className="font-semibold text-slate-800">{item.name} <span className="font-normal text-slate-500">({item.questionCount} questions)</span></span>
-          {item.installed ? (
-            <>
-              <span className="text-xs text-slate-600">{item.installed.department}</span>
-              <span className="text-xs text-slate-600">{item.installed.position || "Every position"}</span>
-              <StatusBadge tone="green">{item.installed.state}</StatusBadge>
-            </>
-          ) : (
-            <>
-              <input aria-label={`Department for ${item.name}`} className={`${select} w-full`} value={targets[item.key].department} onChange={(event) => setTargets({ ...targets, [item.key]: { ...targets[item.key], department: event.target.value } })} />
-              <input aria-label={`Job title for ${item.name}`} className={`${select} w-full`} value={targets[item.key].position} onChange={(event) => setTargets({ ...targets, [item.key]: { ...targets[item.key], position: event.target.value } })} />
-              <StatusBadge tone={item.suggested.fromJob ? "teal" : "amber"}>{item.suggested.fromJob ? "Matches a job" : "No such job yet: check the title"}</StatusBadge>
-              {(item.suggested.alternatives?.length > 0 || item.suggested.jobsWithoutDepartment) && (
-                <p className="text-xs text-slate-500 sm:col-span-4" data-testid={`official-notes-${item.key}`}>
-                  {item.suggested.alternatives?.length > 0 ? `Other jobs that could match (each needs its own questionnaire, or choose "every position"): ${item.suggested.alternatives.join("; ")}. ` : ""}
-                  {item.suggested.jobsWithoutDepartment ? "The matching job has no department set; a candidate only gets a questionnaire once the job's department is set to the one here." : ""}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      ))}
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-testid="official-questionnaires">
+      <div>
+        <p className="text-sm font-bold text-slate-800">From your HR Department</p>
+        <p className="mt-1 text-xs text-slate-600">The four official questionnaires, worded exactly as supplied. They have no marks: HR reads the answers and decides.</p>
+      </div>
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {official.map((item) => (
+          <ReadyCard key={item.key} title={item.name} count={item.questionCount}
+            badge={item.installed ? <StatusBadge tone="green">{item.installed.state}</StatusBadge> : <StatusBadge tone={item.suggested.fromJob ? "teal" : "amber"}>{item.suggested.fromJob ? "Not added yet" : "No such job yet: check the title"}</StatusBadge>}>
+            {item.installed ? <UsedFor installed={item.installed} /> : <Targets name={item.name} value={targets[item.key]} onChange={(value) => setTargets({ ...targets, [item.key]: value })} />}
+            {!item.installed && (item.suggested.alternatives?.length > 0 || item.suggested.jobsWithoutDepartment) && (
+              <p className="mt-2 text-xs text-slate-500" data-testid={`official-notes-${item.key}`}>
+                {item.suggested.alternatives?.length > 0 ? `Other jobs that could match (each needs its own questionnaire, or choose "every position"): ${item.suggested.alternatives.join("; ")}. ` : ""}
+                {item.suggested.jobsWithoutDepartment ? "The matching job has no department set; a candidate only gets a questionnaire once the job's department is set to the one here." : ""}
+              </p>
+            )}
+          </ReadyCard>
+        ))}
+      </ul>
       {pending.length > 0 && <Button onClick={add} loading={busy}>Add {pending.length === official.length ? "the four questionnaires" : `${pending.length} not yet added`}</Button>}
     </div>
   );
@@ -179,33 +201,25 @@ const Proposed = ({ proposed, onChanged }) => {
     }
   };
   return (
-    <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4" data-testid="proposed-questionnaires">
-      <p className="text-sm font-bold text-slate-800">Proposed questionnaires for the other positions</p>
-      <p className="text-xs text-slate-600">One draft for each remaining job, written from that job's own description. Adding them only saves drafts: you can edit every question, then publish each one yourself. Read the notes marked "To confirm".</p>
-      {proposed.map((item) => (
-        <div key={item.key} className="grid items-center gap-2 border-t border-indigo-100 pt-2 text-sm sm:grid-cols-[auto_1.4fr_1fr_1.2fr_auto]">
-          {item.installed ? <span className="w-4" /> : <input type="checkbox" aria-label={`Add ${item.name}`} checked={chosen.has(item.key)} onChange={() => toggle(item.key)} />}
-          <span className="font-semibold text-slate-800">{item.jobTitle} <span className="font-normal text-slate-500">({item.questionCount} questions)</span></span>
-          {item.installed ? (
-            <>
-              <span className="text-xs text-slate-600">{item.installed.department}</span>
-              <span className="text-xs text-slate-600">{item.installed.position || "Every position"}</span>
-              <StatusBadge tone={item.installed.state === "Published" ? "green" : "amber"}>{item.installed.state}</StatusBadge>
-            </>
-          ) : (
-            <>
-              <input aria-label={`Department for ${item.name}`} className={`${select} w-full`} value={targets[item.key].department} onChange={(event) => setTargets({ ...targets, [item.key]: { ...targets[item.key], department: event.target.value } })} />
-              <input aria-label={`Job title for ${item.name}`} className={`${select} w-full`} value={targets[item.key].position} onChange={(event) => setTargets({ ...targets, [item.key]: { ...targets[item.key], position: event.target.value } })} />
-              <StatusBadge tone={item.needsHr ? "red" : item.jobFound ? "teal" : "amber"}>{item.needsHr ? "Needs HR input" : item.jobFound ? "Matches a job" : "No such job yet"}</StatusBadge>
-            </>
-          )}
-          {item.review.length > 0 && !item.installed && (
-            <ul className="list-disc pl-5 text-xs text-amber-800 sm:col-span-5" data-testid={`proposed-notes-${item.key}`}>
-              {item.review.map((note) => <li key={note}>To confirm: {note}</li>)}
-            </ul>
-          )}
-        </div>
-      ))}
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-testid="proposed-questionnaires">
+      <div>
+        <p className="text-sm font-bold text-slate-800">Suggested for your other jobs</p>
+        <p className="mt-1 text-xs text-slate-600">{pending.length ? "Written from each job's description. Tick the ones you want and add them as drafts. Then check the questions and publish." : "All of these are already added. Use the list above to open, edit or unpublish them."}</p>
+      </div>
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {proposed.map((item) => (
+          <ReadyCard key={item.key} title={item.jobTitle} count={item.questionCount}
+            pick={item.installed ? null : <input type="checkbox" className="mt-1" aria-label={`Add ${item.name}`} checked={chosen.has(item.key)} onChange={() => toggle(item.key)} />}
+            badge={item.installed ? <StatusBadge tone={item.installed.state === "Published" ? "green" : "amber"}>{item.installed.state}</StatusBadge> : <StatusBadge tone={item.needsHr ? "red" : item.jobFound ? "teal" : "amber"}>{item.needsHr ? "Needs HR input" : item.jobFound ? "Not added yet" : "No such job yet"}</StatusBadge>}>
+            {item.installed ? <UsedFor installed={item.installed} /> : <Targets name={item.name} value={targets[item.key]} onChange={(value) => setTargets({ ...targets, [item.key]: value })} />}
+            {item.review.length > 0 && !item.installed && (
+              <ul className="mt-2 list-disc pl-5 text-xs text-amber-800" data-testid={`proposed-notes-${item.key}`}>
+                {item.review.map((note) => <li key={note}>To confirm: {note}</li>)}
+              </ul>
+            )}
+          </ReadyCard>
+        ))}
+      </ul>
       {pending.length > 0 && <Button onClick={add} loading={busy} disabled={!picked.length}>Add {picked.length} as draft{picked.length === 1 ? "" : "s"}</Button>}
     </div>
   );
@@ -289,7 +303,7 @@ const Questionnaires = ({ items, official, proposed, onNew, onEdit, onChanged })
 
       {(official.length > 0 || proposed.length > 0) && (
         <details open={readyOpen} onToggle={(event) => setReadyOpen(event.currentTarget.open)} className="rounded-2xl border border-slate-200 p-4" data-testid="ready-made">
-          <summary className="cursor-pointer text-sm font-bold text-slate-800">Ready-made questionnaires <span className="font-normal text-slate-500">(official and proposed sets)</span></summary>
+          <summary className="cursor-pointer text-sm font-bold text-slate-800">Ready-made questionnaires <span className="font-normal text-slate-500">(optional starting sets)</span></summary>
           <div className="mt-3 space-y-3">
             <Official official={official} onChanged={onChanged} />
             <Proposed proposed={proposed} onChanged={onChanged} />

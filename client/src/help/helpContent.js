@@ -6,9 +6,11 @@
 // a process (flow), rules, common questions (faq) and related topics. Words inside “quotes” in a
 // step are drawn as the button or field to look for.
 
+import { MORE } from "./helpMore.js";
+
 const picture = (name, caption, type = "jpg") => ({ src: `/help/${name}.${type}`, caption });
 
-export const HELP_MODULES = [
+const BASE_MODULES = [
   {
     id: "start", title: "Getting started", summary: "Signing in, finding your way and your own account.", start: true,
     topics: [
@@ -533,7 +535,7 @@ export const HELP_MODULES = [
         steps: [{ title: "Set your preferences", items: ["Choose light or dark.", "Choose your time zone.", "Press “Turn on” for sound, then “Play test sound”."] }],
         related: ["profile"],
       },
-      { id: "settings-security", title: "Security & Permissions", path: "/settings/security", purpose: "Change your password and read who may sign in.", image: picture("settings-security", "Security and permissions"), rules: ["Only Active HR accounts linked to a sign-in can use the system.", "Some HR accounts are limited to certain areas and see “Your account does not have access”."], faq: [["How do I give someone access?", "Set their role and status in Employee Management. Ask the system owner to create their sign-in."]], related: ["profile"] },
+      { id: "settings-security", title: "Security & Permissions", path: "/settings/security", purpose: "Change your password and read who may sign in.", image: picture("settings-security", "Security and permissions"), rules: ["Only Active HR accounts linked to a sign-in can use the system.", "Some HR accounts are limited to certain areas and see “Your account does not have access”."], faq: [["How do I give someone access?", "Use “HR access” on this page. If your account cannot add people, ask someone with full access."]], related: ["profile"] },
       { id: "settings-employees", title: "Employees", path: "/settings/employees", purpose: "Shortcuts to the directory and the lists used on employee forms.", related: ["employee-list", "settings-departments"] },
       {
         id: "settings-departments", title: "Departments", path: "/settings/departments",
@@ -566,6 +568,14 @@ export const HELP_MODULES = [
     ],
   },
 ];
+
+// The extra buttons, tasks, rules and questions from helpMore.js join their topics.
+const withMore = (topic) => {
+  const more = MORE[topic.id];
+  if (!more) return topic;
+  return Object.fromEntries([...Object.entries(topic), ...Object.entries(more).map(([key, list]) => [key, [...(topic[key] || []), ...list]])]);
+};
+export const HELP_MODULES = BASE_MODULES.map((module) => ({ ...module, topics: module.topics.map(withMore) }));
 
 export const HELP_TOPICS = HELP_MODULES.flatMap((module) => module.topics.map((topic) => ({ ...topic, moduleId: module.id, moduleTitle: module.title })));
 export const findTopic = (id) => HELP_TOPICS.find((topic) => topic.id === id) || null;
