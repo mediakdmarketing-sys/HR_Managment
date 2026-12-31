@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 // The falling background of the public pages: one canvas the size of the window, fixed behind the
 // text. A few soft dots and small outlines in the app's teal and slate drift down at three depths.
 
-const PIECES = { desktop: { dot: 17, outline: 8 }, phone: { dot: 8, outline: 4 } };
+const PIECES = { desktop: { dot: 11, outline: 5 }, phone: { dot: 7, outline: 3 } };
 // The app's colours: for light surfaces, and for the slate banners and dark theme.
 const ON_LIGHT = ["#00786f", "#009689", "#62748e"];
 const ON_DARK = ["#5eead4", "#2dd4bf", "#cad5e2"];
@@ -23,12 +23,12 @@ const build = (width) => {
       tone: index % 3,
       x: (index + between(0.15, 0.85)) / total,
       y: (((index * 7) % total) + Math.random()) / total,
-      speed: between(16, 34) * depth,
+      speed: between(14, 24) * depth,
       size: (outline ? between(5, 9) : between(3, 6)) * depth,
-      alpha: between(0.22, 0.45),
-      sway: between(4, 16),
+      alpha: between(0.26, 0.48),
+      sway: between(6, 14),
       phase: between(0, Math.PI * 2),
-      turn: between(-0.6, 0.6),
+      turn: between(-0.3, 0.3),
     };
   });
 };
@@ -46,7 +46,6 @@ export default function FallingField({ paused }) {
     let banners = [];
     let frame = 0;
     let last = 0;
-    let scrolled = window.scrollY;
     let elapsed = 0;
 
     // Where the slate banners are on the page, so pieces there are drawn in the light shades.
@@ -71,15 +70,13 @@ export default function FallingField({ paused }) {
 
     const draw = (seconds) => {
       const top = window.scrollY;
-      const moved = top - scrolled;
-      scrolled = top;
       elapsed += seconds;
       context.clearRect(0, 0, width, height);
       const darkTheme = document.documentElement.classList.contains("dark");
       const span = height + 60;
 
       for (const p of pieces) {
-        let y = p.y * span + p.speed * seconds - moved * p.depth * 0.2;
+        let y = p.y * span + p.speed * seconds;
         y = ((y % span) + span) % span;
         p.y = y / span;
         const screenY = y - 30;

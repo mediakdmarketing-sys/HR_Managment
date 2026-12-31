@@ -15,9 +15,7 @@
 .home .preview { position: relative; min-width: 0; margin: 0; perspective: 1400px; }
 .home .tilt {
   position: relative; max-width: 30rem; margin-inline: auto; transform-style: preserve-3d;
-  transform: rotateX(var(--tilt-x, 3deg)) rotateY(var(--tilt-y, -7deg));
-  transition: transform 0.35s var(--ease);
-}
+  }
 @media (max-width: 63.99rem) { .home .tilt { transform: none; } }
 .home .window {
   overflow: hidden; border: 1px solid #1e293b; border-radius: 1.5rem;
@@ -79,7 +77,6 @@
 }
 .home .module {
   height: 100%; padding: 1.5rem;
-  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   transition: transform 0.25s var(--ease), box-shadow 0.3s, translate 0.3s var(--ease), border-color 0.3s;
 }
 .home .module:hover, .home .glass:hover { border-color: var(--teal-2); box-shadow: 0 18px 30px -20px var(--shadow); }
@@ -88,7 +85,7 @@
   display: grid; place-content: center; width: 3rem; height: 3rem; border-radius: 50%; color: #ffffff; background: var(--avatar);
   box-shadow: inset 0 1px 2px rgb(255 255 255 / 0.3), 0 0.7rem 1rem -0.6rem var(--shadow); transition: transform 0.35s var(--ease);
 }
-.home .module:hover .bubble { transform: scale(1.08) rotate(-6deg); }
+.home .module:hover .bubble { transform: scale(1.04); }
 
 /* Workflow */
 .home .flow { position: relative; }
@@ -160,67 +157,26 @@
 @media (max-width: 29.99rem) { .home .help-call .btn { width: 100%; padding-inline: 1rem; font-size: 0.9rem; } }
 
 /* Motion */
-.home.motion-on .word { animation: home-word 0.7s var(--ease) both; animation-delay: calc(100ms + var(--i) * 70ms); }
-
-/* The illustration */
-.home.motion-on .live { animation: home-blink 1.8s ease-in-out infinite; }
-.home.motion-on .run li { animation: home-slide 0.5s var(--ease) both; animation-delay: calc(700ms + var(--i) * 150ms); }
-/* One stage is lit at a time, in order, over an eight second round. */
-.home.motion-on .run li::before { animation: home-active 8s ease-in-out infinite; animation-delay: calc(2s + var(--i) * 1.6s); }
-.home.motion-on .tick { animation: home-tick 8s var(--ease) infinite backwards; animation-delay: calc(2s + var(--i) * 1.6s); }
-.home.motion-on .progress-value { animation: home-progress 8s ease-in-out 2s infinite backwards; }
-.home.motion-on .pulse-line path { animation: home-draw 5s ease-in-out infinite; }
-.home.motion-on .float { animation: home-float 5.5s ease-in-out infinite; }
-.home.motion-on .float-leave { animation-delay: -1.4s; }
-.home.motion-on .float-link { animation-delay: -2.8s; }
-.home.motion-on .float-lock { animation-delay: -4.1s; }
-.home.motion-on .float-ok { animation: home-ping 2.6s ease-out infinite; }
-.home.motion-on .bar i { animation: home-fill 4s ease-in-out infinite; }
-.home.motion-on .code i { animation: home-code 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * 0.22s); }
-
-/* Modules and features */
-.home.motion-on .art-links > i:nth-of-type(1) { animation: site-turn 14s linear infinite; }
-.home.motion-on .art-links > i:nth-of-type(2) { animation: site-turn 10s linear infinite reverse; }
-.home.motion-on .art-links > i:nth-of-type(3) { animation: site-turn 20s linear infinite; }
-.home.motion-on .art-ready b { animation: home-check 6s var(--ease) infinite both; animation-delay: calc(var(--i) * 0.6s); }
-.home.motion-on .art-history b { animation: home-check 7s var(--ease) infinite both; animation-delay: calc(var(--i) * 0.5s); }
-.home.motion-on .art-letters .sheet { animation: home-fan 6s ease-in-out infinite alternate; }
-.home.motion-on .art-letters .sheet:nth-child(2) { animation-name: home-fan-back; }
-.home.motion-on .art-letters .sheet-top { animation: home-hover 5s ease-in-out infinite; }
-
-/* Security */
-.home.motion-on .safe .ring-1 { animation: site-turn 30s linear infinite; }
-.home.motion-on .safe .ring-2 { animation: site-turn 12s linear infinite; }
-.home.motion-on .safe .ring-3 { animation: home-ping-ring 3.5s ease-out infinite; }
-.home.motion-on .safe .scan { animation: home-scan 3.2s ease-in-out infinite alternate; }
-.home.motion-on .safe .satellite { animation: site-turn 16s linear infinite; }
-.home.motion-on .safe .satellite-2 { animation: site-turn 22s linear infinite reverse; }
-
-/* Scroll reveals */
-.home.motion-on.can-reveal .timeline.is-in li { animation: home-rise 0.6s var(--ease) both; animation-delay: calc(var(--i) * 200ms); }
-.home.motion-on.can-reveal .timeline.is-in li:not(:last-child)::before { animation: home-grow-x 0.7s var(--ease) both; animation-delay: calc(300ms + var(--i) * 200ms); }
-.home.motion-on.can-reveal .vault.is-in .vault-card { animation: home-rise 0.55s var(--ease) backwards; animation-delay: calc(200ms + var(--i) * 100ms); }
-.home.motion-on.can-reveal .vault.is-in .vault-check { animation: home-slide 0.45s var(--ease) both; animation-delay: calc(400ms + var(--i) * 70ms); }
+.home.motion-on .word { animation: home-fade 0.9s var(--ease) both; animation-delay: calc(100ms + var(--i) * 90ms); }
+.home.motion-on .run li { animation: home-fade 0.8s var(--ease) both; animation-delay: calc(600ms + var(--i) * 160ms); }
+.home.motion-on .progress-value { animation: home-progress 2.4s var(--ease) 0.6s both; }
+.home.motion-on .pulse-line path { animation: home-draw 2.4s var(--ease) 0.8s both; }
+.home.motion-on .float { animation: home-float 7.5s ease-in-out infinite; }
+.home.motion-on .float-leave { animation-delay: -1.9s; }
+.home.motion-on .float-link { animation-delay: -3.8s; }
+.home.motion-on .float-lock { animation-delay: -5.6s; }
+.home.motion-on .art-links > i:nth-of-type(1) { animation: site-turn 25s linear infinite; }
+.home.motion-on .art-links > i:nth-of-type(2) { animation: site-turn 20s linear infinite reverse; }
+.home.motion-on .art-links > i:nth-of-type(3) { animation: site-turn 35s linear infinite; }
+.home.motion-on .safe .ring-1 { animation: site-turn 45s linear infinite; }
+.home.motion-on .safe .ring-2 { animation: site-turn 25s linear infinite; }
+.home.motion-on .safe .satellite { animation: site-turn 23s linear infinite; }
+.home.motion-on .safe .satellite-2 { animation: site-turn 33s linear infinite reverse; }
+.home.motion-on.can-reveal .timeline.is-in li { animation: home-fade 0.7s var(--ease) both; animation-delay: calc(var(--i) * 90ms); }
 
 .home:not(.motion-on) .module:hover, .home:not(.motion-on) .module:hover .bubble, .home:not(.motion-on) .vault-card:hover { transform: none; translate: none; }
 
-@keyframes home-rise { from { opacity: 0; transform: translateY(1.5rem); } }
-@keyframes home-word { from { opacity: 0; transform: translateY(0.6em) } }
-@keyframes home-slide { from { opacity: 0; transform: translateX(-1rem); } }
-@keyframes home-grow-x { from { transform: scaleX(0); } }
-@keyframes home-floor { to { transform: translateY(48px); } }
-@keyframes home-float { 50% { translate: 0 -0.7rem; } }
-@keyframes home-blink { 50% { opacity: 0.25; } }
-@keyframes home-active { 4%, 17% { opacity: 1; } 24%, 100% { opacity: 0; } }
-@keyframes home-tick { 0% { transform: scale(0.2); opacity: 0.25; } 8% { transform: scale(1.35); opacity: 1; } 13%, 94% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes home-progress { 0% { stroke-dashoffset: 100; } 80%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; } }
-@keyframes home-draw { from { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
-@keyframes home-ping { 0% { box-shadow: 0 0 0 0 rgb(94 234 212 / 0.6); } 70%, 100% { box-shadow: 0 0 0 0.6rem rgb(94 234 212 / 0); } }
-@keyframes home-fill { from { width: 4%; } 70%, 100% { width: 100%; } }
-@keyframes home-code { 0%, 100% { opacity: 0.2; } 25%, 70% { opacity: 1; } }
-@keyframes home-ping-ring { 0% { transform: scale(0.7); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
-@keyframes home-hover { 50% { translate: 0 -0.35rem; } }
-@keyframes home-check { 0%, 8% { opacity: 0.25; transform: translateX(-0.5rem); } 20%, 88% { opacity: 1; transform: none; } 100% { opacity: 0.25; } }
-@keyframes home-fan { to { rotate: -8deg; } }
-@keyframes home-fan-back { to { rotate: 8deg; } }
-@keyframes home-scan { from { transform: translateY(-2.4rem); } to { transform: translateY(2.4rem); } }
+@keyframes home-fade { from { opacity: 0; transform: translateY(1rem); } }
+@keyframes home-float { 50% { translate: 0 -0.65rem; } }
+@keyframes home-progress { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes home-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }

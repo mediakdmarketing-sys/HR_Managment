@@ -136,15 +136,14 @@
 /* Motion. It applies only while the page carries .motion-on: by default when the device has not
    asked for less motion, or when the visitor has pressed Play. */
 html:has(.site.motion-on) { scroll-behavior: smooth; }
-.site.motion-on .site-header { animation: site-drop 0.5s var(--ease) both; }
-.site.motion-on .enter { animation: site-rise 0.7s var(--ease) both; animation-delay: calc(var(--i) * 110ms); }
+.site.motion-on .enter { animation: site-rise 0.9s var(--ease) both; animation-delay: calc(var(--i) * 110ms); }
 .site.motion-on .mobile-menu { animation: site-drop 0.25s var(--ease) both; }
 .site.motion-on .orb .orb-ball { animation: site-bob 9s ease-in-out infinite alternate; }
-.site.motion-on .orb:nth-of-type(even) .orb-ball { animation-duration: 12s; animation-name: site-bob-wide; }
-.site.motion-on .curve .curve-0 { animation: site-slide-x 14s linear -5s infinite reverse; }
-.site.motion-on .curve .curve-1 { animation: site-slide-x 20s linear infinite; }
+.site.motion-on .orb:nth-of-type(even) .orb-ball { animation-duration: 11s; animation-name: site-bob-wide; }
+.site.motion-on .curve .curve-0 { animation: site-slide-x 23s linear -5s infinite reverse; }
+.site.motion-on .curve .curve-1 { animation: site-slide-x 33s linear infinite; }
 .site.motion-on.can-reveal [data-reveal]:not(.is-in) { opacity: 0; }
-.site.motion-on.can-reveal [data-reveal].is-in { animation: site-reveal 0.75s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 100ms); }
+.site.motion-on.can-reveal [data-reveal].is-in { animation: site-reveal 0.9s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 100ms); }
 /* Moving things get their own layer, so the graphics chip moves them without repainting. */
 .site.motion-on :is(.orb, .orb-ball, .curve svg) { will-change: transform; }
 .site.motion-on [data-offscreen], .site.motion-on [data-offscreen] :not([data-reveal]), .site.motion-on [data-offscreen] *::before, .site.motion-on [data-offscreen] *::after { animation-play-state: paused !important; }
@@ -153,11 +152,11 @@ html:has(.site.motion-on) { scroll-behavior: smooth; }
 .site:not(.motion-on) *, .site:not(.motion-on) *::before, .site:not(.motion-on) *::after { transition: none !important; }
 .site:not(.motion-on) .btn:hover { transform: none; }
 
-@keyframes site-rise { from { opacity: 0; transform: translateY(1.5rem); } }
-@keyframes site-reveal { from { opacity: 0; transform: translateY(1.25rem); } }
+@keyframes site-rise { from { opacity: 0; transform: translateY(1.2rem); } }
+@keyframes site-reveal { from { opacity: 0; transform: translateY(1.2rem); } }
 @keyframes site-drop { from { opacity: 0; transform: translateY(-0.6rem); } }
-@keyframes site-bob { to { transform: translate(0.3rem, -0.8rem); } }
-@keyframes site-bob-wide { to { transform: translate(-0.6rem, 0.6rem); } }
+@keyframes site-bob { to { transform: translate(0.3rem, -0.95rem); } }
+@keyframes site-bob-wide { to { transform: translate(-0.65rem, 0.7rem); } }
 @keyframes site-turn { to { rotate: 360deg; } }
 @keyframes site-slide-x { to { transform: translateX(-50%); } }
 /* On a phone the motion button sits on the right, where it covers less of the left-aligned text. */

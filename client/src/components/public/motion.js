@@ -24,8 +24,7 @@ export const useMotion = () => {
 
 // The page's living behaviour, all on one root element:
 // - [data-reveal] elements play once when first scrolled into view (nothing is hidden without motion);
-// - [data-rest] parts hold their animations still while out of sight;
-// - [data-depth] shapes drift with the pointer and the scroll, deeper ones further.
+// - [data-rest] parts hold their animations still while out of sight.
 export const usePageMotion = (motion, key) => {
   const root = useRef(null);
 
@@ -48,60 +47,24 @@ export const usePageMotion = (motion, key) => {
     node.querySelectorAll("[data-reveal]:not(.is-in)").forEach((element) => reveal.observe(element));
     node.querySelectorAll("[data-rest]").forEach((element) => rest.observe(element));
 
-    let frame = 0;
-    let px = 0;
-    let py = 0;
-    const place = () => {
-      frame = 0;
-      for (const shape of node.querySelectorAll("[data-depth]")) {
-        const holder = shape.closest("[data-rest]");
-        if (holder?.hasAttribute("data-offscreen")) continue;
-        const depth = Number(shape.dataset.depth);
-        const along = holder ? holder.getBoundingClientRect().top : 0;
-        shape.style.translate = `${(px * depth * 46).toFixed(1)}px ${(py * depth * 34 + Math.max(Math.min(along, 500), -900) * depth * 0.16).toFixed(1)}px`;
-      }
-    };
-    const queue = () => { frame ||= requestAnimationFrame(place); };
-    const point = (event) => {
-      if (event.pointerType !== "mouse") return;
-      px = event.clientX / window.innerWidth - 0.5;
-      py = event.clientY / window.innerHeight - 0.5;
-      queue();
-    };
-    window.addEventListener("scroll", queue, { passive: true });
-    window.addEventListener("pointermove", point, { passive: true });
-
     return () => {
       reveal.disconnect();
       rest.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", queue);
-      window.removeEventListener("pointermove", point);
       node.classList.remove("can-reveal");
       node.querySelectorAll("[data-offscreen]").forEach((element) => element.removeAttribute("data-offscreen"));
-      node.querySelectorAll("[data-depth]").forEach((shape) => { shape.style.translate = ""; });
     };
   }, [motion, key]);
 
   return root;
 };
 
-// Where the pointer is on a card (for its light) and how far from the middle (for its tilt).
+// Where the pointer is on a card, for its light.
 export const followPointer = (event) => {
   const node = event.currentTarget;
   const box = node.getBoundingClientRect();
-  const x = event.clientX - box.left;
-  const y = event.clientY - box.top;
-  node.style.setProperty("--x", `${x}px`);
-  node.style.setProperty("--y", `${y}px`);
-  if (event.pointerType === "mouse") {
-    node.style.setProperty("--tilt-y", `${(x / box.width - 0.5) * 9}deg`);
-    node.style.setProperty("--tilt-x", `${(0.5 - y / box.height) * 9}deg`);
-  }
+  node.style.setProperty("--x", `${event.clientX - box.left}px`);
+  node.style.setProperty("--y", `${event.clientY - box.top}px`);
 };
-export const settle = (event) => {
-  event.currentTarget.style.removeProperty("--tilt-x");
-  event.currentTarget.style.removeProperty("--tilt-y");
-};
+export const settle = () => {};
 
 export const order = (index) => ({ "--i": index });
