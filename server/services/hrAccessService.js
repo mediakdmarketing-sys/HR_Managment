@@ -57,7 +57,7 @@ export const createHrAccessService = ({ database, auth, mail, audit, deleteField
     if (limited(actor) && (permissions === null || permissions.some((item) => !actor.permissions.includes(item)))) {
       throw fail(403, "You can only give access that your own account has.");
     }
-    if (!mail.ready() || !base) throw fail(503, "Email is not set up, so the invitation cannot be sent. Nothing was changed.");
+    if (!(await mail.ready()) || !base) throw fail(503, "Email is not set up, so the invitation cannot be sent. Nothing was changed.");
 
     const matches = (await all()).filter((person) => normalizeEmployeeEmail(person.email) === email);
     if (matches.length > 1) throw fail(409, "More than one employee record uses this email. Fix that first.");

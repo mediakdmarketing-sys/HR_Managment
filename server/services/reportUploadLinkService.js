@@ -96,7 +96,7 @@ export const createUploadLink = async ({ employeeId, month, year, days = DEFAULT
   let message = "Copy the link and send it to the employee. It is shown only now.";
   if (sendEmail) {
     if (!employee.email) message = "This employee has no email address. Copy the link and send it yourself; it is shown only now.";
-    else if (!isMailConfigured()) message = "Email is not configured on the server. Copy the link and send it yourself; it is shown only now.";
+    else if (!(await isMailConfigured())) message = "Email is not configured on the server. Copy the link and send it yourself; it is shown only now.";
     else {
       try {
         await sendReportLinkMail({ to: employee.email, name: employee.name, link, period: periodText(record.month, record.year), expires: record.expiresAt.slice(0, 10) });

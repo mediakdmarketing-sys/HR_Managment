@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { isMailConfigured } from "./mailService.js";
 import { EXTRACTION_MESSAGES, extractResumeTextSafely, screenResumeUpload } from "../utils/recruitmentResume.js";
 import { createRecruitmentMailbox } from "./recruitmentMailbox.js";
 import { createRecruitmentTemplates, INTERVIEW_MODES } from "./recruitmentTemplates.js";
@@ -60,7 +59,6 @@ export const getRecruitmentStatus = () => ({
   firebase: true,  // Firestore is required for this deployment
   database: "Firestore",
   groq: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY),
-  email: isMailConfigured(),
   collections: RECRUITMENT_COLLECTIONS,
 });
 

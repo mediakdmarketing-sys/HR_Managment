@@ -18,7 +18,7 @@ const isLimited = (key, limit) => {
 
 export const requestPasswordReset = async (req, res) => {
   // Do not fall back to Firebase's generic reset email; only HR-linked records may reset.
-  if (!isMailConfigured()) {
+  if (!(await isMailConfigured())) {
     return res.status(503).json({ success: false, code: "MAIL_NOT_CONFIGURED", message: "Email is not configured" });
   }
 

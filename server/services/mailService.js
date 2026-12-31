@@ -17,7 +17,37 @@ export const fromNameFor = (smtp) => {
   return own && own.length <= 80 && !/[\r\n<>"\\]/.test(own) ? own : FROM_NAME;
 };
 
-export const isMailConfigured = () => Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
+// System mail (password reset, leave and salary links and codes, work report links, HR invitations)
+// uses the SMTP_* environment variables when they are all set. Otherwise it uses the account HR
+// saved in Settings -> Email, the one recruitment email is sent from.
+const environmentReady = () => Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
+
+const loadFromSettings = async () => {
+  // Imported when needed: recruitmentEmailService imports this module.
+  const { loadSavedMailConfig, getRecruitmentSmtpConfig } = await import("./recruitmentEmailService.js");
+  await loadSavedMailConfig();
+  return getRecruitmentSmtpConfig();
+};
+
+let savedMailSource = loadFromSettings;
+// For tests.
+export const setSavedMailSource = (source) => { savedMailSource = source || loadFromSettings; };
+
+// The saved account, or null when there is none to send from or outgoing email is switched off.
+const savedAccount = async () => {
+  const smtp = await savedMailSource();
+  return smtp?.enabled && usableSmtp(smtp) ? smtp : null;
+};
+
+export const isMailConfigured = async () => {
+  if (environmentReady()) return true;
+  try {
+    return Boolean(await savedAccount());
+  } catch (error) {
+    console.error("Saved email settings could not be read:", error.code || "error");
+    return false;
+  }
+};
 
 let transporter;
 // TLS is mandatory for sending too: direct TLS on 465, otherwise STARTTLS is required
@@ -33,13 +63,38 @@ const getTransporter = () => {
   return transporter;
 };
 
+const deliver = async (message) => {
+  if (environmentReady()) {
+    assertEmailAllowed(SMTP_HOST);
+    return getTransporter().sendMail({ from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`, ...message });
+  }
+  const smtp = await savedAccount();
+  if (!smtp) throw Object.assign(new Error("SMTP email delivery is not configured"), { code: "CONFIG_REQUIRED" });
+  assertEmailAllowed(smtp.host);
+  const auth = await smtpAuth(smtp);
+  const transport = nodemailer.createTransport({
+    host: smtp.host,
+    port: Number(smtp.port) || 465,
+    ...smtpTlsOptions({ secure: smtp.secure }),
+    auth,
+    connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000, logger: false, debug: false,
+  });
+  try {
+    return await transport.sendMail({ from: `"${fromNameFor(smtp)}" <${smtp.user}>`, ...message });
+  } catch (error) {
+    // Callers log the message, so the saved password is removed from it here.
+    const detail = scrubSecrets(error?.message || "delivery failed", [{ user: smtp.user, password: auth.accessToken || auth.pass }]);
+    throw Object.assign(new Error(`SMTP delivery failed: ${detail}`), { code: error?.code || "SMTP_DELIVERY_FAILED" });
+  } finally {
+    transport.close?.();
+  }
+};
+
 const escapeHtml = (text) =>
   String(text).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
 export const sendPasswordResetMail = async ({ to, name, link }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: "Reset your HR Portal password",
     text: `Hello ${name || ""},\n\nWe received a request to reset the password for your HR Portal account (${to}).\n\nSet a new password here (the link expires in 1 hour):\n${link}\n\nIf you didn't ask for this, you can ignore this email; your password stays the same.\n\n${FROM_NAME}`,
@@ -59,9 +114,7 @@ export const sendPasswordResetMail = async ({ to, name, link }) => {
 
 // The employee's private leave page, and the one-time code that opens it.
 export const sendLeaveLinkMail = async ({ to, name, link }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: "Your leave request link",
     text: `Hello ${name || ""},\n\nUse your private link to request leave and to see your requests:\n${link}\n\nA one-time code will be emailed to you each time you open it. Do not share this link.\n\n${FROM_NAME}`,
@@ -69,9 +122,7 @@ export const sendLeaveLinkMail = async ({ to, name, link }) => {
 };
 
 export const sendLeaveCodeMail = async ({ to, name, code, minutes }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: "Your leave page code",
     text: `Hello ${name || ""},\n\nYour code is ${code}. It works for ${minutes} minutes and once only.\n\nIf you did not ask for it, you can ignore this email.\n\n${FROM_NAME}`,
@@ -80,9 +131,7 @@ export const sendLeaveCodeMail = async ({ to, name, code, minutes }) => {
 
 // The employee's private link to check a month's salary statement, and the code that opens it.
 export const sendSalaryConfirmationMail = async ({ to, name, period, link, days }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: `Please check your salary statement for ${period}`,
     text: `Hello ${name || ""},\n\nYour attendance and salary statement for ${period} is ready to check. Open your private link, then confirm it or report an issue:\n${link}\n\nA one-time code will be emailed to you when you open it. The link works for ${days} days. Do not share it.\n\n${FROM_NAME}`,
@@ -90,9 +139,7 @@ export const sendSalaryConfirmationMail = async ({ to, name, period, link, days 
 };
 
 export const sendSalaryCodeMail = async ({ to, name, code, minutes }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: "Your salary statement code",
     text: `Hello ${name || ""},\n\nYour code is ${code}. It works for ${minutes} minutes and once only.\n\nIf you did not ask for it, you can ignore this email.\n\n${FROM_NAME}`,
@@ -101,9 +148,7 @@ export const sendSalaryCodeMail = async ({ to, name, code, minutes }) => {
 
 // The employee's private link for sending in one month's work report.
 export const sendReportLinkMail = async ({ to, name, link, period, expires }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: `Your monthly work report for ${period}`,
     text: `Hello ${name || ""},\n\nPlease upload your work report for ${period} (PDF, up to 5 MB) using your private link:\n${link}\n\nThe link works until ${expires}. It is only for you; please do not forward it.\n\n${FROM_NAME}`,
@@ -297,9 +342,7 @@ export const testSmtpConnection = async (customConfig = {}) => {
 
 // A new HR user sets their own password from this link; no password is ever sent.
 export const sendHrInviteMail = async ({ to, name, link, loginLink }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: "Your HR Portal access",
     text: `Hello ${name || ""},\n\nYou have been given HR access to the HR Portal (${to}).\n\nSet your password here (the link expires in 1 hour):\n${link}\n\nThen sign in at ${loginLink}\nIf the link has expired, choose "Forgot Password?" on that page.\n\n${FROM_NAME}`,
@@ -307,9 +350,7 @@ export const sendHrInviteMail = async ({ to, name, link, loginLink }) => {
 };
 
 export const sendHrAccessNoticeMail = async ({ to, name, title, message }) => {
-  assertEmailAllowed(SMTP_HOST);
-  return getTransporter().sendMail({
-    from: `"${FROM_NAME}" <${process.env.MAIL_FROM || SMTP_USER}>`,
+  return deliver({
     to,
     subject: `HR Portal: ${title}`,
     text: `Hello ${name || ""},\n\n${message}\n\nIf you did not expect this, check Settings > Security & Permissions.\n\n${FROM_NAME}`,
