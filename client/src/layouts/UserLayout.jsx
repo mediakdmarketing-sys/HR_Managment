@@ -139,7 +139,7 @@ const UserLayout = ({ children }) => {
       <div
         data-testid="app-content"
         // The extra space at the bottom lets the last controls scroll clear of the assistant button.
-        className={`min-w-0 flex-1 h-screen overflow-y-auto px-6 pb-24 transition-[margin] duration-300 ease-in-out motion-reduce:transition-none ${
+        className={`relative min-w-0 flex-1 h-screen overflow-y-auto px-6 pb-24 transition-[margin] duration-300 ease-in-out motion-reduce:transition-none ${
           sidebarCollapsed ? "sm:ml-20" : "sm:ml-64"
         }`}
       >
