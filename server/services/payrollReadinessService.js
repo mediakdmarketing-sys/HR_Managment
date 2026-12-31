@@ -6,7 +6,7 @@
 // an amount. Leave is paid only where the company leave policy grants it (utils/leaveEntitlement.js).
 // "evaluate" is the one evaluation of an employee's month: readiness and the saved calculation both use it.
 import { CUTOVER_MONTH, currentOfficialMonth, isSystemMonth, isValidMonth, datesInMonth, workingDaysInMonth } from "../utils/payrollPeriod.js";
-import { classifyLeave, holidaysIn } from "../utils/leaveEntitlement.js";
+import { classifyLeave, holidaysIn, leaveByDate } from "../utils/leaveEntitlement.js";
 import { leaveConflictsOf } from "../utils/leaveConflict.js";
 import { officialToday } from "../utils/officialTime.js";
 import { fromCents, toCents } from "../utils/money.js";
@@ -92,7 +92,7 @@ export const createPayrollReadinessService = ({ database, terms, today = current
     const [requests, decisions] = await Promise.all(["leaveRequests", "leaveAttendanceDecisions"].map((name) => owned(name, employee.id)));
     const joiningDate = start.state === "known" ? start.date : "";
     const companyDays = Object.fromEntries((await rows(collection("companyHolidays"))).map((item) => [item.id, item.name || "Company holiday"]));
-    const leaveRows = classifyLeave({ requests, joiningDate, companyDays }).filter((row) => row.date.startsWith(period));
+    const leaveRows = leaveByDate(classifyLeave({ requests, joiningDate, companyDays })).filter((row) => row.date.startsWith(period));
     const leaveConflicts = leaveConflictsOf({ month: period, leaveRows, records: attendance, decisions });
     const openConflicts = leaveConflicts.filter((item) => item.state !== "resolved");
     const worked = new Set(leaveConflicts.filter((item) => item.stage2?.outcome === "worked").map((item) => item.date));
@@ -102,7 +102,7 @@ export const createPayrollReadinessService = ({ database, terms, today = current
     for (const date of Object.keys(companyDays)) {
       if (date.startsWith(period) && !leave[date] && !attendance.some((record) => record.date === date)) leave[date] = { paid: false, reason: "Company holiday: paid after 3 completed months." };
     }
-    for (const row of leaveRows) if (!worked.has(row.date) && !leave[row.date]) leave[row.date] = { paid: row.paid, fraction: row.fraction, reason: row.reason };
+    for (const row of leaveRows) if (!worked.has(row.date) && !leave[row.date]) leave[row.date] = { paid: row.paid, fraction: row.payFraction, reason: row.reason };
 
     if (period >= today()) warnings.push({ code: "MONTH_NOT_ENDED", message: "This month has not ended. Attendance and leave recorded later will change the figures." });
     if (openConflicts.length) blockers.push({ code: CONFLICT_BLOCKER, message: "Approved leave and recorded work disagree and HR has not finished deciding.", action: "Complete both stages for each date.", dates: openConflicts.map((item) => item.date) });

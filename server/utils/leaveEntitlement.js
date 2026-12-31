@@ -109,6 +109,29 @@ export const classifyLeave = ({ requests = [], terms = COMPANY_LEAVE_TERMS, join
   });
 };
 
+/**
+ * One row per date, for payroll. Two half days of one date make a full day of leave. `payFraction` is the part payroll
+ * applies `paid` to: when only one half is paid it is that half, and attendance decides the rest of the day.
+ */
+export const leaveByDate = (rows) => {
+  const dates = new Map();
+  for (const row of rows) dates.set(row.date, [...(dates.get(row.date) || []), row]);
+  return [...dates.values()].map((own) => {
+    if (own.length === 1) return { ...own[0], payFraction: own[0].fraction };
+    const sum = (list) => Math.min(1, list.reduce((total, row) => total + row.fraction, 0));
+    const paidRows = own.filter((row) => row.paid);
+    return {
+      ...own[0],
+      requestId: own.map((row) => row.requestId).join("+"),
+      type: [...new Set(own.map((row) => row.type))].join(" + "),
+      fraction: sum(own),
+      paid: paidRows.length > 0,
+      payFraction: sum(paidRows.length ? paidRows : own),
+      reason: [...new Set((paidRows.length ? paidRows : own).map((row) => row.reason))].join(" "),
+    };
+  });
+};
+
 /** The allocation shown when HR reviews one request (it is classified as if approved). */
 export const allocationFor = ({ request, requests, terms = COMPANY_LEAVE_TERMS, joiningDate, companyDays = {}, now = new Date().toISOString() }) => {
   const others = requests.filter((item) => item.id !== request.id);

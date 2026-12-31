@@ -237,3 +237,18 @@ test("a person deleted in WorkBuddy is only marked, for HR to decide", async () 
   assert.deepEqual([again.saved, (await find()).data().workbuddy.externalId, (await find()).data().workbuddyRemoval], [1, "wb-gone-2", null]);
   await (await find()).ref.delete();
 });
+
+test("two half days of one date are both taken, a third is not, and payroll counts one day", async () => {
+  const { classifyLeave, leaveByDate } = await import("../../utils/leaveEntitlement.js");
+  await send("employees", { employees: [person({ externalId: "wb-half", name: "Hal Half", email: "half@example.test" })] });
+  const half = (id) => ({ externalRequestId: id, externalId: "wb-half", type: "sick", startDate: "2027-03-02", endDate: "2027-03-02", days: 0.5, status: "approved", approvedAt: "2027-02-20T10:00:00Z", approvedBy: "Lead" });
+  assert.deepEqual((await send("leave", { requests: [half("h1"), half("h2")] })).failed, []);
+  assert.equal((await send("leave", { requests: [half("h3")] })).failed.length, 1);
+  assert.equal((await send("leave", { requests: [{ ...half("h4"), days: 1 }] })).failed.length, 1);
+  const mine = (await firestore.collection("leaveRequests").get()).docs.map((doc) => ({ id: doc.id, ...doc.data() })).filter((item) => ["h1", "h2"].includes(item.externalRequestId));
+  const [day, ...rest] = leaveByDate(classifyLeave({ requests: mine, joiningDate: "2026-01-01" }));
+  assert.deepEqual([rest.length, day.fraction, day.paid, day.payFraction], [0, 1, false, 1]);
+  // One paid half and one unpaid half: only the paid half is paid.
+  const [mixed] = leaveByDate([{ date: "2027-03-02", requestId: "a", type: "a", fraction: 0.5, paid: true, reason: "" }, { date: "2027-03-02", requestId: "b", type: "b", fraction: 0.5, paid: false, reason: "" }]);
+  assert.deepEqual([mixed.fraction, mixed.paid, mixed.payFraction], [1, true, 0.5]);
+});

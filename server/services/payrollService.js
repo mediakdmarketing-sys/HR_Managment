@@ -17,7 +17,7 @@ import { createSalaryTermService } from "./salaryTermService.js";
 import { createPayrollReadinessService, startDateOf } from "./payrollReadinessService.js";
 import { createPayRateService, PAY_RATES_COLLECTION, rateOn } from "./payRateService.js";
 import { cleanVerification } from "../utils/payrollReview.js";
-import { classifyLeave, holidaysIn } from "../utils/leaveEntitlement.js";
+import { classifyLeave, holidaysIn, leaveByDate } from "../utils/leaveEntitlement.js";
 import { companyDaysFrom, companyHolidays } from "./companyHolidayService.js";
 import { officialToday } from "../utils/officialTime.js";
 import { buildStatement, statementProblem } from "../utils/salaryStatement.js";
@@ -65,9 +65,9 @@ const sheetOf = ({ employee, attendance, requests, contracts, companyDays = {} }
   const lastWorking = String(employee.lastWorkingDate || "").trim();
   const paidLeave = {};
   const unpaidLeave = [];
-  for (const row of classifyLeave({ requests, joiningDate, companyDays })) {
+  for (const row of leaveByDate(classifyLeave({ requests, joiningDate, companyDays }))) {
     if (!row.date.startsWith(period)) continue;
-    if (row.paid) paidLeave[row.date] = { fraction: row.fraction, name: row.reason };
+    if (row.paid) paidLeave[row.date] = { fraction: row.payFraction, name: row.reason };
     else unpaidLeave.push(row.date);
   }
   for (const holiday of holidaysIn(period, joiningDate, undefined, companyDays)) paidLeave[holiday.date] = { fraction: 1, name: `Paid holiday: ${holiday.name}.` };

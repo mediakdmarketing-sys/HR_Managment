@@ -199,7 +199,11 @@ const saveLeave = async (item) => {
     const own = (await transaction.get(leaves.where("employeeId", "==", employee.id))).docs
       .filter((doc) => doc.id !== reference.id).map((doc) => ({ id: doc.id, ...doc.data() }));
     const candidate = { employeeId: employee.id, startDate: sent.startDate, endDate: sent.endDate };
-    if (findOverlappingLeave(own, candidate)) throw refuse("HRMS already has a leave request for some of these days. HR must check it.");
+    // Two half days of one date are allowed: together they are that one day.
+    const overlapping = own.filter((other) => findOverlappingLeave([other], candidate));
+    const otherHalf = sent.halfDay && overlapping.length === 1 && Number(overlapping[0].days) === 0.5
+      && overlapping[0].startDate === sent.startDate && overlapping[0].endDate === sent.endDate;
+    if (overlapping.length && !otherHalf) throw refuse("HRMS already has a leave request for some of these days. HR must check it.");
 
     const values = {
       type: POLICY_NAMES[policyId],
