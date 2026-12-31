@@ -1,0 +1,133 @@
+mutation CreateDepartment($data: Department_Data!) @auth(level: USER) {
+  department_insert(data: $data)
+}
+
+mutation UpdateDepartment($id: UUID!, $data: Department_Data!) @auth(level: USER) {
+  department_update(id: $id, data: $data)
+}
+
+mutation DeleteDepartment($id: UUID!) @auth(level: USER) {
+  department_delete(id: $id)
+}
+
+query GetDepartment($id: UUID!) @auth(level: USER) {
+  department(id: $id) {
+    name
+    description
+  }
+}
+
+query ListDepartments @auth(level: USER) {
+  departments {
+    name
+    description
+  }
+}
+
+mutation CreateEmployee($data: Employee_Data!) @auth(level: USER) {
+  employee_insert(data: $data)
+}
+
+mutation UpdateEmployee($id: UUID!, $data: Employee_Data!) @auth(level: USER) {
+  employee_update(id: $id, data: $data)
+}
+
+mutation DeleteEmployee($id: UUID!) @auth(level: USER) {
+  employee_delete(id: $id)
+}
+
+query GetEmployee($id: UUID!) @auth(level: USER) {
+  employee(id: $id) {
+    firstName
+    lastName
+    email
+  }
+}
+
+query ListEmployees @auth(level: USER) {
+  employees {
+    firstName
+    lastName
+    email
+  }
+}
+
+mutation CreateLeaveRequest($data: LeaveRequest_Data!) @auth(level: USER) {
+  leaveRequest_insert(data: $data)
+}
+
+mutation UpdateLeaveRequest($id: UUID!, $data: LeaveRequest_Data!) @auth(level: USER) {
+  leaveRequest_update(id: $id, data: $data)
+}
+
+mutation DeleteLeaveRequest($id: UUID!) @auth(level: USER) {
+  leaveRequest_delete(id: $id)
+}
+
+query GetLeaveRequest($id: UUID!) @auth(level: USER) {
+  leaveRequest(id: $id) {
+    startDate
+    endDate
+    status
+  }
+}
+
+query ListLeaveRequests @auth(level: USER) {
+  leaveRequests {
+    startDate
+    endDate
+    status
+  }
+}
+
+mutation CreatePerformanceReview($data: PerformanceReview_Data!) @auth(level: USER) {
+  performanceReview_insert(data: $data)
+}
+
+mutation UpdatePerformanceReview($id: UUID!, $data: PerformanceReview_Data!) @auth(level: USER) {
+  performanceReview_update(id: $id, data: $data)
+}
+
+mutation DeletePerformanceReview($id: UUID!) @auth(level: USER) {
+  performanceReview_delete(id: $id)
+}
+
+query GetPerformanceReview($id: UUID!) @auth(level: USER) {
+  performanceReview(id: $id) {
+    rating
+    reviewDate
+  }
+}
+
+query ListPerformanceReviews @auth(level: USER) {
+  performanceReviews {
+    rating
+    reviewDate
+  }
+}
+
+mutation CreateDocument($data: Document_Data!) @auth(level: USER) {
+  document_insert(data: $data)
+}
+
+mutation UpdateDocument($id: UUID!, $data: Document_Data!) @auth(level: USER) {
+  document_update(id: $id, data: $data)
+}
+
+mutation DeleteDocument($id: UUID!) @auth(level: USER) {
+  document_delete(id: $id)
+}
+
+query GetDocument($id: UUID!) @auth(level: USER) {
+  document(id: $id) {
+    title
+    fileUrl
+  }
+}
+
+query ListDocuments @auth(level: USER) {
+  documents {
+    title
+    fileUrl
+  }
+}
